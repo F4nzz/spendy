@@ -46,7 +46,6 @@ function parseMatchedAmount(numStr, suffix) {
     return Math.round(normalized * 1_000);
   }
 
-  // Angka polos dengan pemisah ribuan titik/koma (misal 25.000 atau 1.500.000)
   if (/^\d{1,3}([.,]\d{3})+$/.test(numStr)) {
     return Number(numStr.replace(/[.,]/g, ''));
   }
@@ -73,7 +72,8 @@ export function detectCategory(text) {
 }
 
 /**
- * Memecah input teks 1-baris menjadi nominal, judul, dan kategori.
+ * Memecah input teks 1-baris menjadi nominal, judul, kategori, dan tipe (expense/income).
+ * Awalan "+" menandakan pemasukan tambahan (misal: "+500rb bonus").
  * @param {string} rawText
  */
 export function parseTransactionInput(rawText) {
@@ -84,24 +84,30 @@ export function parseTransactionInput(rawText) {
       title: '',
       amount: 0,
       category: 'Lainnya',
+      type: 'expense',
       isValid: false,
     };
   }
 
-  const match = trimmed.match(AMOUNT_REGEX);
+  const isIncome = trimmed.startsWith('+');
+  const workingText = isIncome ? trimmed.slice(1).trim() : trimmed;
+  const match = workingText.match(AMOUNT_REGEX);
   let amount = 0;
-  let title = trimmed;
+  let title = workingText;
 
   if (match) {
     amount = parseMatchedAmount(match[1], match[2]);
-    title = (trimmed.slice(0, match.index) + trimmed.slice(match.index + match[0].length))
+    title = (
+      workingText.slice(0, match.index) +
+      workingText.slice(match.index + match[0].length)
+    )
       .replace(/\s+/g, ' ')
       .trim();
   }
 
-  const category = detectCategory(title || trimmed);
+  const category = isIncome ? 'Pemasukan' : detectCategory(title || workingText);
   if (!title) {
-    title = category;
+    title = isIncome ? 'Pemasukan Tambahan' : category;
   }
 
   return {
@@ -109,7 +115,7 @@ export function parseTransactionInput(rawText) {
     title,
     amount: Number.isFinite(amount) && amount > 0 ? amount : 0,
     category,
+    type: isIncome ? 'income' : 'expense',
     isValid: Number.isFinite(amount) && amount > 0,
   };
 }
-

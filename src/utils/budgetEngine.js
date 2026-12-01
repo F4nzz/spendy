@@ -61,7 +61,7 @@ export function getRemainingDaysInCycle(resetDate, now = new Date()) {
 }
 
 /**
- * Menghitung ringkasan Safe-to-Spend harian dan status anggaran.
+ * Menghitung ringkasan Safe-to-Spend harian, pemasukan tambahan, dan status anggaran.
  * @param {object} settings
  * @param {Array<object>} [transactions]
  * @param {Date} [now]
@@ -76,24 +76,30 @@ export function calculateBudgetSummary(settings, transactions = [], now = new Da
 
   let spentBeforeToday = 0;
   let spentToday = 0;
+  let incomeBeforeToday = 0;
+  let incomeToday = 0;
 
   for (const tx of transactions) {
-    if (tx.type && tx.type !== 'expense') continue;
     const txKey = toLocalDateKey(tx.createdAt);
     if (txKey < cycleStart) continue;
 
-    if (txKey < todayKey) {
-      spentBeforeToday += tx.amount || 0;
-    } else if (txKey === todayKey) {
-      spentToday += tx.amount || 0;
+    const amount = tx.amount || 0;
+    if (tx.type === 'income') {
+      if (txKey < todayKey) incomeBeforeToday += amount;
+      else if (txKey === todayKey) incomeToday += amount;
+    } else {
+      if (txKey < todayKey) spentBeforeToday += amount;
+      else if (txKey === todayKey) spentToday += amount;
     }
   }
 
   const remainingDays = getRemainingDaysInCycle(settings.resetDate || 1, now);
-  const remainingBeforeToday = initialFreeFunds - spentBeforeToday;
-  const todayInitialLimit = Math.round(remainingBeforeToday / remainingDays);
+  const availableBeforeToday = initialFreeFunds + incomeBeforeToday - spentBeforeToday;
+  const todayInitialLimit = Math.round((availableBeforeToday + incomeToday) / remainingDays);
   const todayRemaining = todayInitialLimit - spentToday;
-  const totalRemaining = initialFreeFunds - spentBeforeToday - spentToday;
+  const totalIncome = incomeBeforeToday + incomeToday;
+  const totalSpent = spentBeforeToday + spentToday;
+  const totalRemaining = initialFreeFunds + totalIncome - totalSpent;
 
   let status = 'safe';
   let microcopy = 'Aman banget! Hari ini masih bisa jajan';
@@ -106,18 +112,81 @@ export function calculateBudgetSummary(settings, transactions = [], now = new Da
     microcopy = 'Rem dikit, sisa jatah hari ini tinggal';
   }
 
+  const todayProgressPct = todayInitialLimit > 0
+    ? Math.max(0, Math.min(100, Math.round((todayRemaining / todayInitialLimit) * 100)))
+    : 0;
+
   return {
     initialFreeFunds,
     spentBeforeToday,
     spentToday,
-    totalSpent: spentBeforeToday + spentToday,
+    totalIncome,
+    totalSpent,
     totalRemaining,
     remainingDays,
     todayInitialLimit,
     todayRemaining,
+    todayProgressPct,
     status,
     microcopy,
   };
+}
+
+/**
+ * Menghitung streak hari berturut-turut tanpa melebihi batas Safe-to-Spend harian.
+ * @param {object} settings
+ * @param {Array<object>} [transactions]
+ * @param {Date} [now]
+ * @returns {number}
+ */
+export function calculateAntiBoncosStreak(settings, transactions = [], now = new Date()) {
+  const initialFreeFunds = Math.max(
+    0,
+    (settings.cycleBudget || 0) - (settings.fixedBills || 0) - (settings.savingsTarget || 0),
+  );
+  const cycleStart = settings.cycleStartDate || toLocalDateKey(now);
+
+  const spentByDay = new Map();
+  const incomeByDay = new Map();
+  for (const tx of transactions) {
+    const key = toLocalDateKey(tx.createdAt);
+    if (key < cycleStart) continue;
+    if (tx.type === 'income') {
+      incomeByDay.set(key, (incomeByDay.get(key) || 0) + (tx.amount || 0));
+    } else {
+      spentByDay.set(key, (spentByDay.get(key) || 0) + (tx.amount || 0));
+    }
+  }
+
+  // Hitung hari dari cycleStart hingga today secara berurutan
+  const [sy, sm, sd] = cycleStart.split('-').map(Number);
+  const startDate = new Date(sy, sm - 1, sd);
+  const todayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+  if (startDate > todayDate) return 0;
+
+  let streak = 0;
+  let runningFunds = initialFreeFunds;
+  const cursor = new Date(startDate);
+
+  while (cursor <= todayDate) {
+    const key = toLocalDateKey(cursor);
+    const daysLeft = getRemainingDaysInCycle(settings.resetDate || 1, cursor);
+    const dayIncome = incomeByDay.get(key) || 0;
+    const daySpent = spentByDay.get(key) || 0;
+    const dayLimit = Math.round((runningFunds + dayIncome) / daysLeft);
+
+    if (dayLimit > 0 && daySpent <= dayLimit) {
+      streak += 1;
+    } else {
+      streak = 0;
+    }
+
+    runningFunds = runningFunds + dayIncome - daySpent;
+    cursor.setDate(cursor.getDate() + 1);
+  }
+
+  return streak;
 }
 
 /**
@@ -140,4 +209,3 @@ export function calculateTimeCost(amount, hourlyRate) {
   const formattedHours = hours.toFixed(1).replace('.', ',');
   return { hours, formatted: `${formattedHours} jam` };
 }
-

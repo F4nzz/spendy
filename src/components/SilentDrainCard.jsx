@@ -40,7 +40,12 @@ function buildDailyComparison(transactions, cycleStartDate, dailyLimit) {
   return { labels, actuals, limits };
 }
 
-export default function SilentDrainCard({ transactions, summary, cycleStartDate }) {
+export default function SilentDrainCard({
+  transactions,
+  summary,
+  cycleStartDate,
+  isDark = true,
+}) {
   const categoryStats = new Map();
 
   for (const tx of transactions) {
@@ -88,38 +93,49 @@ export default function SilentDrainCard({ transactions, summary, cycleStartDate 
     maintainAspectRatio: false,
     plugins: {
       legend: {
-        labels: { color: '#F8FAFC', boxWidth: 10, font: { size: 11 } },
+        labels: {
+          color: isDark ? '#F8FAFC' : '#0F172A',
+          boxWidth: 10,
+          font: { size: 11 },
+        },
       },
     },
     scales: {
       x: {
-        ticks: { color: 'rgba(248,250,252,0.65)', font: { size: 10 } },
+        ticks: {
+          color: isDark ? 'rgba(248,250,252,0.65)' : 'rgba(15,23,42,0.65)',
+          font: { size: 10 },
+        },
         grid: { display: false },
       },
       y: {
         ticks: {
-          color: 'rgba(248,250,252,0.65)',
+          color: isDark ? 'rgba(248,250,252,0.65)' : 'rgba(15,23,42,0.65)',
           font: { size: 10 },
           callback: (val) => `${Math.round(val / 1000)}rb`,
         },
-        grid: { color: 'rgba(255,255,255,0.06)' },
+        grid: {
+          color: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.08)',
+        },
       },
     },
   };
 
   return (
     <div className="space-y-4">
-      <section className="rounded-3xl border border-white/10 bg-slate-900/90 p-5 space-y-4">
+      <section className="rounded-3xl border border-slate-200 bg-white p-5 space-y-4 shadow-xs dark:border-white/10 dark:bg-slate-900/90">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Flame className="h-4 w-4 text-warning" />
             <h2 className="text-sm font-bold">Silent Drain Radar</h2>
           </div>
-          <span className="text-[11px] text-off-white/55">Berdasarkan frekuensi</span>
+          <span className="text-[11px] text-slate-500 dark:text-off-white/55">
+            Berdasarkan frekuensi
+          </span>
         </div>
 
         {topFrequent.length === 0 ? (
-          <p className="text-xs text-off-white/55">
+          <p className="text-xs text-slate-500 dark:text-off-white/55">
             Belum ada transaksi di siklus ini untuk dianalisis.
           </p>
         ) : (
@@ -129,15 +145,17 @@ export default function SilentDrainCard({ transactions, summary, cycleStartDate 
               return (
                 <li key={item.category} className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-off-white">
+                    <span className="font-medium text-slate-900 dark:text-off-white">
                       {item.category}{' '}
-                      <span className="text-warning font-semibold">({item.count}x)</span>
+                      <span className="text-amber-600 dark:text-warning font-semibold">
+                        ({item.count}x)
+                      </span>
                     </span>
-                    <span className="font-semibold text-off-white/90">
+                    <span className="font-semibold text-slate-700 dark:text-off-white/90">
                       {formatIDR(item.total)}
                     </span>
                   </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
                     <div
                       className="h-full rounded-full bg-warning"
                       style={{ width: `${widthPct}%` }}
@@ -150,14 +168,16 @@ export default function SilentDrainCard({ transactions, summary, cycleStartDate 
         )}
       </section>
 
-      <section className="rounded-3xl border border-white/10 bg-slate-900/90 p-5 space-y-3">
+      <section className="rounded-3xl border border-slate-200 bg-white p-5 space-y-3 shadow-xs dark:border-white/10 dark:bg-slate-900/90">
         <div className="flex items-center gap-2">
           <TrendingUp className="h-4 w-4 text-safe" />
           <h2 className="text-sm font-bold">Perbandingan Harian (7 Hari Terakhir)</h2>
         </div>
 
         {daily.labels.length === 0 ? (
-          <p className="text-xs text-off-white/55">Data harian akan muncul di sini.</p>
+          <p className="text-xs text-slate-500 dark:text-off-white/55">
+            Data harian akan muncul di sini.
+          </p>
         ) : (
           <div className="h-52">
             <Bar data={chartData} options={chartOptions} />

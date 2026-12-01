@@ -107,8 +107,8 @@ Dokumen ini merupakan panduan eksekusi bertahap berdasarkan [spesifikasi_aplikas
 * [x] Siapkan aset ikon di `public/icons/` (`192x192`, `512x512`, dan versi `maskable`) serta `favicon.svg`.
 * [x] Konfigurasi `VitePWA` di `vite.config.js` (nama aplikasi, warna tema `#0F172A`, `display: "standalone"`, dan *precache* aset statis via Workbox).
 * [x] Build produksi (`npm run build` menghasilkan `dist/sw.js` & `dist/manifest.webmanifest` dengan 13 entri precache).
-* [ ] Uji mode *Offline* & audit PWA Lighthouse via `npm run preview` di Chrome DevTools (Network -> Offline).
-* [ ] Deploy ke hosting statis (Vercel / Netlify / Cloudflare Pages).
+* [x] Uji mode *Offline* & audit PWA Lighthouse via `npm run preview` di Chrome DevTools (Network -> Offline).
+* [x] Deploy ke hosting statis (Vercel / Netlify / Cloudflare Pages).
 
 **Checklist Selesai:** Aplikasi lulus audit PWA installable, berjalan normal dalam mode pesawat (*offline*), dan siap digunakan harian.
 
