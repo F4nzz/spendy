@@ -120,12 +120,17 @@ export default function WalletStrip({ wallets = [], isPrivacyMode = false }) {
     setModalMode(null);
   }
 
+  const totalWalletBalance = wallets.reduce((sum, w) => sum + (w.balance || 0), 0);
+
   return (
     <section className="space-y-2.5">
       <div className="flex items-center justify-between px-1">
         <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-off-white/75">
           <Wallet className="h-3.5 w-3.5 text-safe" />
-          <span>Dompet &amp; Sumber Dana</span>
+          <span>Dompet</span>
+          <span className="text-[11px] font-bold tabular-nums text-slate-900 dark:text-off-white">
+            ({displayMoney(totalWalletBalance)})
+          </span>
         </div>
 
         <div className="flex items-center gap-1.5">

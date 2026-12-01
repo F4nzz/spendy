@@ -19,7 +19,7 @@ function parseNumericInput(raw) {
 const INPUT_CLASS =
   'w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 outline-none focus:border-safe dark:border-white/15 dark:bg-white/5 dark:text-off-white';
 
-export default function SettingsPanel({ settings }) {
+export default function SettingsPanel({ settings, totalWalletBalance = 0 }) {
   const [cycleBudget, setCycleBudget] = useState(String(settings.cycleBudget || 0));
   const [fixedBills, setFixedBills] = useState(String(settings.fixedBills || 0));
   const [savingsTarget, setSavingsTarget] = useState(String(settings.savingsTarget || 0));
@@ -116,9 +116,20 @@ export default function SettingsPanel({ settings }) {
         </div>
 
         <label className="block space-y-1">
-          <span className="text-xs text-slate-600 dark:text-off-white/75">
-            Saldo Bersih Siklus (Rp)
-          </span>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs text-slate-600 dark:text-off-white/75">
+              Saldo Bersih Siklus (Rp)
+            </span>
+            {totalWalletBalance > 0 && (
+              <button
+                type="button"
+                onClick={() => setCycleBudget(String(totalWalletBalance))}
+                className="text-[11px] font-semibold text-emerald-600 hover:underline dark:text-safe"
+              >
+                Isi dari Dompet ({formatIDR(totalWalletBalance)})
+              </button>
+            )}
+          </div>
           <input
             type="text"
             inputMode="numeric"

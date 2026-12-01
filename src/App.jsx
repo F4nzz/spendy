@@ -171,6 +171,23 @@ export default function App() {
   const summary = calculateBudgetSummary(settings, cycleTransactions);
   const streak = calculateAntiBoncosStreak(settings, cycleTransactions);
   const walletsWithBalances = calculateWalletBalances(rawWallets, allTransactions);
+  const totalWalletBalance = walletsWithBalances.reduce(
+    (sum, w) => sum + (w.balance || 0),
+    0,
+  );
+
+  async function handleSyncBudgetToWallets() {
+    if (totalWalletBalance <= 0) return;
+    const adjustedCycleBudget =
+      totalWalletBalance +
+      (settings.fixedBills || 0) +
+      (settings.savingsTarget || 0) +
+      summary.totalSpent -
+      summary.totalIncome;
+    await db.settings.update(1, {
+      cycleBudget: Math.max(0, adjustedCycleBudget),
+    });
+  }
 
   return (
     <div
@@ -254,6 +271,8 @@ export default function App() {
               hourlyRate={settings.hourlyRate}
               streak={streak}
               isPrivacyMode={isPrivacyMode}
+              totalWalletBalance={totalWalletBalance}
+              onSyncToWallets={handleSyncBudgetToWallets}
               onOpenImpulseCheck={() => setShowImpulseModal(true)}
             />
             <WalletStrip
@@ -292,7 +311,12 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'settings' && <SettingsPanel settings={settings} />}
+        {activeTab === 'settings' && (
+          <SettingsPanel
+            settings={settings}
+            totalWalletBalance={totalWalletBalance}
+          />
+        )}
       </main>
 
       {showImpulseModal && (
