@@ -102,7 +102,7 @@ export function calculateBudgetSummary(
   }
 
   const remainingDays = getRemainingDaysInCycle(settings.resetDate || 1, now);
-  const useRealWallet = Boolean(settings.useWalletAsBudget) && totalWalletBalance !== null;
+  const useRealWallet = totalWalletBalance !== null && settings.useWalletAsBudget !== false;
 
   const availableBeforeToday = initialFreeFunds + incomeBeforeToday - spentBeforeToday;
   const todayInitialLimit = useRealWallet

@@ -79,7 +79,7 @@ test('calculateBudgetSummary ignores transfers and computes +income', () => {
   assert.equal(summary.totalSpent, 50_000);
 
   const realWalletSummary = calculateBudgetSummary(
-    { ...settings, useWalletAsBudget: true },
+    settings,
     [{ amount: 20_000, type: 'expense', createdAt: '2026-12-15T08:00:00' }],
     now,
     80_000,

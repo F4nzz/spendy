@@ -9,8 +9,8 @@
 ## Fitur Utama
 
 ### 1. Tab **Home** (Aktivitas Harian)
-* **Dynamic Safe-to-Spend Engine:** Menghitung batas aman jajan harian otomatis dari sisa dana bebas dibagi sisa hari menuju tanggal gajian/reset (mendukung tanggal `31` untuk gajian akhir bulan otomatis), lengkap dengan *progress bar* dan **Streak Anti-Boncos**.
-* **Mode Saldo Real Dompet (`Ikuti Saldo Real Dompet`):** Opsional menghitung jatah harian langsung dari total uang real di dompet tanpa menimpa catatan gaji siklus.
+* **Dynamic Safe-to-Spend Engine:** Menghitung batas aman jajan harian otomatis dari **total saldo real seluruh dompet** dibagi sisa hari menuju tanggal gajian/reset (mendukung tanggal `31` untuk gajian akhir bulan otomatis), lengkap dengan *progress bar* dan **Streak Anti-Boncos**.
+* **Auto-Payday ke Dompet Pilihan:** Pengaturan siklus otomatis menambahkan dana bersih gaji (`Gaji - Alokasi Tagihan - Alokasi Tabungan`) ke dompet tujuan (misal `Bank`) setiap tanggal gajian tiba.
 * **Quick-Entry < 3 Detik (Text & Voice):** Ketik 1 baris (misal `"Kopi susu 22rb qris"` atau `"Parkir 5rb cash"`), otomatis mendeteksi nominal, kategori, dan dompet—atau gunakan **tombol mikrofon** (*Web Speech API* `id-ID`) dan **Quick-Tap Chips** 1 ketukan.
 * **Pemasukan Tambahan (`+income`):** Ketik awalan `+` (misal `"+500rb bonus"`) untuk langsung menambah dana bebas siklus berjalan.
 * **Dompet & Pindah Saldo:** Kelola sumber dana (**Tunai**, **Bank**, **E-Wallet**, atau dompet custom) lengkap dengan fitur transfer/top-up antar dompet tanpa mengurangi jatah harian.
@@ -30,7 +30,7 @@
 * **Kartu Rapor Siklus (*Spendy Wrapped*):** Membuat gambar PNG ringkasan siklus siap simpan atau *share* via *Web Share API*.
 
 ### 4. Tab **Atur** & Kontrol Cepat
-* **Pengaturan Siklus & Time-Cost:** Ubah gaji siklus, alokasi tagihan, alokasi tabungan, tanggal reset, profil waktu kerja, serta toggle *Ikuti Saldo Real Dompet*.
+* **Pengaturan Siklus & Time-Cost:** Ubah gaji siklus, alokasi tagihan, alokasi tabungan, tanggal reset, profil waktu kerja, serta dompet tujuan gajian otomatis.
 * **Backup & Restore (JSON & CSV):** Ekspor dan impor seluruh data (`settings`, `wallets`, `transactions`, `bills`, `recurring`, `goals`) dengan opsi *Merge* atau *Replace*, serta ekspor CSV untuk Excel/Google Sheets.
 * **Keamanan & Kenyamanan:** **Kunci PIN lokal** (4–6 digit ter-*hash* SHA-256), **Pengingat Catat Harian** (*Notification API*), **Mode Privasi 1-Tap** (`Rp ••••••`), dan **Dark / Light Mode**.
 

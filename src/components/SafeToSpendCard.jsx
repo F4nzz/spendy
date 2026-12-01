@@ -48,16 +48,12 @@ export default function SafeToSpendCard({
   streak = 0,
   isPrivacyMode = false,
   totalWalletBalance = 0,
-  useWalletAsBudget = false,
-  onSyncToWallets,
   onOpenImpulseCheck,
 }) {
   const theme = STATUS_STYLES[summary.status] || STATUS_STYLES.safe;
   const StatusIcon = theme.Icon;
   const spentTimeCost = calculateTimeCost(summary.spentToday, hourlyRate);
   const displayMoney = (val) => (isPrivacyMode ? 'Rp ••••••' : formatIDR(val));
-  const hasWalletMismatch =
-    !useWalletAsBudget && totalWalletBalance > 0 && totalWalletBalance < summary.totalRemaining;
 
   return (
     <section
@@ -155,18 +151,9 @@ export default function SafeToSpendCard({
         </div>
       )}
 
-      {hasWalletMismatch && onSyncToWallets && (
-        <div className="relative flex items-center justify-between gap-2 rounded-2xl border border-warning/35 bg-warning/10 px-3 py-2 text-[11px]">
-          <span className="text-amber-800 dark:text-amber-200">
-            Uang real di dompet ({displayMoney(totalWalletBalance)}) lebih kecil dari rencana sisa jajan.
-          </span>
-          <button
-            type="button"
-            onClick={onSyncToWallets}
-            className="shrink-0 rounded-lg bg-warning px-2.5 py-1 font-semibold text-slate-dark hover:brightness-110"
-          >
-            Pakai Real
-          </button>
+      {totalWalletBalance <= 0 && (
+        <div className="relative rounded-2xl border border-warning/35 bg-warning/10 px-3 py-2 text-[11px] text-amber-800 dark:text-amber-200">
+          Isi saldo dompetmu di bawah agar rekomendasi uang jajan harian terhitung dari uang real.
         </div>
       )}
     </section>

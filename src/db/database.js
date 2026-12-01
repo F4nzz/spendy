@@ -39,6 +39,47 @@ export async function ensureDefaultWallets() {
 }
 
 /**
+ * Menambahkan dana bersih gaji siklus ke dompet tujuan secara otomatis saat siklus baru dimulai.
+ * @param {object} settings
+ * @param {string} cycleStartDate
+ */
+export async function creditPaydayToWallet(settings, cycleStartDate) {
+  if (!settings || settings.lastPaydayCreditedCycle === cycleStartDate) return false;
+
+  const netPayday = Math.max(
+    0,
+    (settings.cycleBudget || 0) - (settings.fixedBills || 0) - (settings.savingsTarget || 0),
+  );
+  if (netPayday <= 0) return false;
+
+  const wallets = await db.wallets.toArray();
+  const targetWallet =
+    wallets.find((w) => w.id === settings.paydayWalletId) ||
+    wallets.find((w) => w.type === 'bank') ||
+    wallets[0];
+
+  if (!targetWallet) return false;
+
+  await db.transaction('rw', db.transactions, db.settings, async () => {
+    await db.transactions.add({
+      rawText: `+${netPayday} Gaji Siklus (${targetWallet.name})`,
+      title: 'Gaji Siklus Baru',
+      amount: netPayday,
+      category: 'Pemasukan',
+      type: 'income',
+      walletId: targetWallet.id,
+      createdAt: new Date().toISOString(),
+    });
+    await db.settings.update(1, {
+      lastPaydayCreditedCycle: cycleStartDate,
+      paydayWalletId: targetWallet.id,
+    });
+  });
+
+  return true;
+}
+
+/**
  * Memproses transaksi berulang yang jatuh tempo pada siklus berjalan.
  * @param {string} cycleStartDate
  * @param {Date} [now]

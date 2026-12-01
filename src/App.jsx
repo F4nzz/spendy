@@ -24,6 +24,7 @@ import TransactionList from './components/TransactionList.jsx';
 import WalletStrip from './components/WalletStrip.jsx';
 import {
   computeCycleStartDate,
+  creditPaydayToWallet,
   db,
   ensureDefaultWallets,
   ensurePersistentStorage,
@@ -97,6 +98,7 @@ export default function App() {
     const expectedStart = computeCycleStartDate(settings.resetDate);
     if (settings.cycleStartDate !== expectedStart) {
       db.settings.update(1, { cycleStartDate: expectedStart });
+      creditPaydayToWallet(settings, expectedStart);
     }
     processDueRecurringTransactions(expectedStart);
   }, [settings]);
@@ -181,10 +183,6 @@ export default function App() {
   );
   const streak = calculateAntiBoncosStreak(settings, cycleTransactions);
 
-  async function handleSyncBudgetToWallets() {
-    await db.settings.update(1, { useWalletAsBudget: true });
-  }
-
   return (
     <div
       className={`relative min-h-screen overflow-x-hidden bg-slate-50 text-slate-900 transition-colors dark:bg-slate-dark dark:text-off-white ${
@@ -268,8 +266,6 @@ export default function App() {
               streak={streak}
               isPrivacyMode={isPrivacyMode}
               totalWalletBalance={totalWalletBalance}
-              useWalletAsBudget={Boolean(settings.useWalletAsBudget)}
-              onSyncToWallets={handleSyncBudgetToWallets}
               onOpenImpulseCheck={() => setShowImpulseModal(true)}
             />
             <WalletStrip
@@ -311,7 +307,7 @@ export default function App() {
         {activeTab === 'settings' && (
           <SettingsPanel
             settings={settings}
-            totalWalletBalance={totalWalletBalance}
+            wallets={walletsWithBalances}
           />
         )}
       </main>

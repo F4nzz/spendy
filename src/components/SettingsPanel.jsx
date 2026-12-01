@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Bell, Check, Download, FileSpreadsheet, Lock, PiggyBank, Receipt, Save, ShieldAlert, Upload } from 'lucide-react';
-import { computeCycleStartDate, db } from '../db/database.js';
+import { computeCycleStartDate, creditPaydayToWallet, db } from '../db/database.js';
 import { formatIDR } from '../utils/budgetEngine.js';
 import { hashPin } from '../utils/pinLock.js';
 import { CATEGORIES } from '../utils/smartParser.js';
@@ -19,7 +19,7 @@ function parseNumericInput(raw) {
 const INPUT_CLASS =
   'w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 outline-none focus:border-safe dark:border-white/15 dark:bg-white/5 dark:text-off-white';
 
-export default function SettingsPanel({ settings, totalWalletBalance = 0 }) {
+export default function SettingsPanel({ settings, wallets = [] }) {
   const [cycleBudget, setCycleBudget] = useState(String(settings.cycleBudget || 0));
   const [fixedBills, setFixedBills] = useState(String(settings.fixedBills || 0));
   const [savingsTarget, setSavingsTarget] = useState(String(settings.savingsTarget || 0));
@@ -39,6 +39,15 @@ export default function SettingsPanel({ settings, totalWalletBalance = 0 }) {
   const [categoryCaps, setCategoryCaps] = useState(settings.categoryCaps || {});
   const [pinInput, setPinInput] = useState('');
   const [securityMsg, setSecurityMsg] = useState('');
+  const [paydayWalletId, setPaydayWalletId] = useState(
+    String(
+      settings.paydayWalletId ||
+        wallets.find((w) => w.type === 'bank')?.id ||
+        wallets[0]?.id ||
+        '',
+    ),
+  );
+  const [paydayMsg, setPaydayMsg] = useState('');
   const fileInputRef = useRef(null);
 
   const budgetNum = parseNumericInput(cycleBudget);
@@ -73,6 +82,7 @@ export default function SettingsPanel({ settings, totalWalletBalance = 0 }) {
       workHoursPerDay: enableTimeCost ? hoursNum : 0,
       hourlyRate,
       categoryCaps,
+      paydayWalletId: paydayWalletId ? Number(paydayWalletId) : null,
     });
     setSavedNotice(true);
   }
@@ -116,20 +126,9 @@ export default function SettingsPanel({ settings, totalWalletBalance = 0 }) {
         </div>
 
         <label className="block space-y-1">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs text-slate-600 dark:text-off-white/75">
-              Saldo Bersih Siklus (Rp)
-            </span>
-            {totalWalletBalance > 0 && (
-              <button
-                type="button"
-                onClick={() => setCycleBudget(String(totalWalletBalance))}
-                className="text-[11px] font-semibold text-emerald-600 hover:underline dark:text-safe"
-              >
-                Isi dari Dompet ({formatIDR(totalWalletBalance)})
-              </button>
-            )}
-          </div>
+          <span className="text-xs text-slate-600 dark:text-off-white/75">
+            Saldo Bersih Siklus / Gaji (Rp)
+          </span>
           <input
             type="text"
             inputMode="numeric"
@@ -238,26 +237,50 @@ export default function SettingsPanel({ settings, totalWalletBalance = 0 }) {
           )}
         </div>
 
-        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 space-y-2 dark:border-white/10 dark:bg-white/5">
-          <label className="flex items-center justify-between cursor-pointer text-xs">
-            <div>
-              <span className="font-medium text-slate-800 dark:text-off-white/85 block">
-                Ikuti Saldo Real Dompet
+        {wallets.length > 0 && (
+          <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 space-y-2.5 dark:border-white/10 dark:bg-white/5">
+            <label className="block space-y-1">
+              <span className="text-xs font-medium text-slate-800 dark:text-off-white/85">
+                Dompet Tujuan Gajian Otomatis
               </span>
-              <span className="text-[10px] text-slate-500 dark:text-off-white/55">
-                Hitung jatah harian dari total dompet ({formatIDR(totalWalletBalance)}) tanpa mengubah gaji siklus
+              <select
+                value={paydayWalletId}
+                onChange={(e) => setPaydayWalletId(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-safe dark:border-white/15 dark:bg-slate-dark dark:text-off-white"
+              >
+                {wallets.map((w) => (
+                  <option key={w.id} value={w.id}>
+                    {w.name}
+                  </option>
+                ))}
+              </select>
+              <span className="block text-[10px] text-slate-500 dark:text-off-white/55">
+                Tiap tanggal gajian, dana bersih ({formatIDR(Math.max(0, freeFunds))}) otomatis masuk ke dompet ini.
               </span>
-            </div>
-            <input
-              type="checkbox"
-              checked={Boolean(settings.useWalletAsBudget)}
-              onChange={(e) =>
-                db.settings.update(1, { useWalletAsBudget: e.target.checked })
-              }
-              className="h-4 w-4 shrink-0 accent-safe"
-            />
-          </label>
-        </div>
+            </label>
+
+            {settings.lastPaydayCreditedCycle !== settings.cycleStartDate && freeFunds > 0 && (
+              <button
+                type="button"
+                onClick={async () => {
+                  const updated = {
+                    ...settings,
+                    cycleBudget: budgetNum,
+                    fixedBills: billsNum,
+                    savingsTarget: savingsNum,
+                    paydayWalletId: paydayWalletId ? Number(paydayWalletId) : null,
+                  };
+                  const ok = await creditPaydayToWallet(updated, settings.cycleStartDate);
+                  if (ok) setPaydayMsg('Dana bersih siklus berhasil ditambahkan ke dompet!');
+                }}
+                className="w-full rounded-xl bg-safe/15 py-2 text-xs font-semibold text-emerald-700 hover:bg-safe/25 dark:text-safe"
+              >
+                Masukkan Gaji Siklus Ini ke Dompet Sekarang
+              </button>
+            )}
+            {paydayMsg && <p className="text-[11px] text-safe">{paydayMsg}</p>}
+          </div>
+        )}
 
         <div className="flex items-center justify-between text-xs px-1">
           <span className="text-slate-500 dark:text-off-white/65">Dana Bebas Siklus</span>
