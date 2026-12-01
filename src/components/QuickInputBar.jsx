@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowUp, Clock, Sparkles } from 'lucide-react';
+import { ArrowUp, Clock, Mic, MicOff, Sparkles, Wallet } from 'lucide-react';
 import { db } from '../db/database.js';
 import { calculateTimeCost, formatIDR } from '../utils/budgetEngine.js';
 import { CATEGORIES, parseTransactionInput } from '../utils/smartParser.js';
@@ -10,10 +10,34 @@ const STARTER_PRESETS = [
   { label: 'Parkir 5rb', rawText: 'Parkir 5rb', title: 'Parkir', amount: 5000, category: 'Transportasi' },
 ];
 
-export default function QuickInputBar({ hourlyRate, transactions = [] }) {
+export default function QuickInputBar({ hourlyRate, transactions = [], wallets = [] }) {
   const [text, setText] = useState('');
   const [manualCategory, setManualCategory] = useState(null);
+  const [manualWalletId, setManualWalletId] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [listening, setListening] = useState(false);
+
+  const SpeechRecognitionApi =
+    typeof window !== 'undefined'
+      ? window.SpeechRecognition || window.webkitSpeechRecognition
+      : null;
+
+  function startVoiceInput() {
+    if (!SpeechRecognitionApi || listening) return;
+    const recognition = new SpeechRecognitionApi();
+    recognition.lang = 'id-ID';
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    setListening(true);
+    recognition.onresult = (event) => {
+      const transcript = event.results?.[0]?.[0]?.transcript || '';
+      if (transcript) setText(transcript);
+    };
+    recognition.onerror = () => setListening(false);
+    recognition.onend = () => setListening(false);
+    recognition.start();
+  }
 
   const parsed = parseTransactionInput(text);
   const activeCategory = parsed.type === 'income'
@@ -22,6 +46,11 @@ export default function QuickInputBar({ hourlyRate, transactions = [] }) {
   const timeCost = parsed.type === 'expense'
     ? calculateTimeCost(parsed.amount, hourlyRate)
     : null;
+
+  const hintedWallet = parsed.walletHint
+    ? wallets.find((w) => w.name.toLowerCase() === parsed.walletHint.toLowerCase())
+    : null;
+  const activeWalletId = manualWalletId ?? hintedWallet?.id ?? wallets[0]?.id ?? null;
 
   const quickPresets = useMemo(() => {
     const expenses = transactions.filter((t) => !t.type || t.type === 'expense');
@@ -36,6 +65,7 @@ export default function QuickInputBar({ hourlyRate, transactions = [] }) {
         title: tx.title,
         amount: tx.amount,
         category: tx.category || 'Lainnya',
+        walletId: tx.walletId ?? null,
         count: 0,
       };
       prev.count += 1;
@@ -51,6 +81,7 @@ export default function QuickInputBar({ hourlyRate, transactions = [] }) {
     setText(value);
     if (!value.trim()) {
       setManualCategory(null);
+      setManualWalletId(null);
     }
   }
 
@@ -77,9 +108,11 @@ export default function QuickInputBar({ hourlyRate, transactions = [] }) {
       amount: parsed.amount,
       category: activeCategory,
       type: parsed.type,
+      walletId: activeWalletId,
     });
     setText('');
     setManualCategory(null);
+    setManualWalletId(null);
   }
 
   return (
@@ -100,6 +133,7 @@ export default function QuickInputBar({ hourlyRate, transactions = [] }) {
                     amount: preset.amount,
                     category: preset.category,
                     type: 'expense',
+                    walletId: preset.walletId ?? wallets[0]?.id ?? null,
                   })
                 }
                 className="shrink-0 rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-[11px] font-medium text-slate-700 transition hover:border-safe hover:text-emerald-700 dark:border-white/10 dark:bg-white/5 dark:text-off-white/80 dark:hover:border-safe dark:hover:text-safe"
@@ -112,10 +146,10 @@ export default function QuickInputBar({ hourlyRate, transactions = [] }) {
           <div className="space-y-2 rounded-2xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-slate-900/95">
             <div className="flex items-center justify-between gap-2 text-xs">
               <span className="truncate font-medium text-slate-800 dark:text-off-white">
-                {parsed.isValid ? parsed.title : 'Ketik nominal, misal "22rb" atau "+500rb bonus"'}
+                {parsed.isValid ? parsed.title : 'Ketik nominal, misal "22rb qris" atau "+500rb bonus"'}
               </span>
               {parsed.isValid && (
-                <span className="shrink-0 font-bold text-emerald-600 dark:text-safe">
+                <span className="shrink-0 font-bold tabular-nums text-emerald-600 dark:text-safe">
                   {parsed.type === 'income' ? '+' : ''}
                   {formatIDR(parsed.amount)}
                 </span>
@@ -158,6 +192,29 @@ export default function QuickInputBar({ hourlyRate, transactions = [] }) {
                 })}
               </div>
             )}
+
+            {wallets.length > 0 && (
+              <div className="flex items-center gap-1.5 overflow-x-auto pt-0.5 no-scrollbar">
+                <Wallet className="h-3 w-3 shrink-0 text-slate-400 dark:text-off-white/45" />
+                {wallets.map((w) => {
+                  const selected = activeWalletId === w.id;
+                  return (
+                    <button
+                      key={w.id}
+                      type="button"
+                      onClick={() => setManualWalletId(w.id)}
+                      className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium transition ${
+                        selected
+                          ? 'bg-slate-900 text-off-white dark:bg-off-white dark:text-slate-dark'
+                          : 'bg-slate-200/80 text-slate-600 dark:bg-white/10 dark:text-off-white/70'
+                      }`}
+                    >
+                      {w.name}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
 
@@ -166,9 +223,23 @@ export default function QuickInputBar({ hourlyRate, transactions = [] }) {
             type="text"
             value={text}
             onChange={(e) => handleTextChange(e.target.value)}
-            placeholder='Catat: "Kopi 22rb" atau "+500rb bonus"'
-            className="flex-1 rounded-2xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus:border-safe dark:border-white/15 dark:bg-white/5 dark:text-off-white dark:placeholder:text-off-white/40"
+            placeholder='Catat: "Kopi 22rb qris" atau "+500rb bonus"'
+            className="flex-1 min-w-0 rounded-2xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus:border-safe dark:border-white/15 dark:bg-white/5 dark:text-off-white dark:placeholder:text-off-white/40"
           />
+          {SpeechRecognitionApi && (
+            <button
+              type="button"
+              onClick={startVoiceInput}
+              aria-label="Input suara"
+              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border transition ${
+                listening
+                  ? 'border-overbudget bg-overbudget/15 text-overbudget animate-pulse'
+                  : 'border-slate-300 bg-slate-100 text-slate-700 hover:border-safe dark:border-white/15 dark:bg-white/5 dark:text-off-white/80'
+              }`}
+            >
+              {listening ? <MicOff className="h-4.5 w-4.5" /> : <Mic className="h-4.5 w-4.5" />}
+            </button>
+          )}
           <button
             type="submit"
             disabled={!parsed.isValid || submitting}

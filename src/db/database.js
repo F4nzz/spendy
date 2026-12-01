@@ -7,6 +7,65 @@ db.version(1).stores({
   transactions: '++id, category, type, createdAt',
 });
 
+db.version(2).stores({
+  settings: 'id',
+  transactions: '++id, category, type, walletId, createdAt',
+  wallets: '++id, name, type',
+});
+
+db.version(3).stores({
+  settings: 'id',
+  transactions: '++id, category, type, walletId, createdAt',
+  wallets: '++id, name, type',
+  bills: '++id, title, isPaid, cycleStartDate',
+  recurring: '++id, title, dayOfMonth, lastProcessedCycle',
+  goals: '++id, title',
+});
+
+const DEFAULT_WALLETS = [
+  { name: 'Tunai', type: 'cash', initialBalance: 0, color: 'emerald' },
+  { name: 'Bank', type: 'bank', initialBalance: 0, color: 'sky' },
+  { name: 'E-Wallet', type: 'ewallet', initialBalance: 0, color: 'violet' },
+];
+
+/**
+ * Memastikan dompet bawaan tersedia saat pertama kali menggunakan fitur dompet.
+ */
+export async function ensureDefaultWallets() {
+  const count = await db.wallets.count();
+  if (count === 0) {
+    await db.wallets.bulkAdd(DEFAULT_WALLETS);
+  }
+}
+
+/**
+ * Memproses transaksi berulang yang jatuh tempo pada siklus berjalan.
+ * @param {string} cycleStartDate
+ * @param {Date} [now]
+ */
+export async function processDueRecurringTransactions(cycleStartDate, now = new Date()) {
+  const items = await db.recurring.toArray();
+  const todayDay = now.getDate();
+
+  for (const item of items) {
+    if (item.lastProcessedCycle === cycleStartDate) continue;
+    if (todayDay < (item.dayOfMonth || 1)) continue;
+
+    await db.transaction('rw', db.transactions, db.recurring, async () => {
+      await db.transactions.add({
+        rawText: `${item.title} ${item.amount} (otomatis)`,
+        title: item.title,
+        amount: item.amount,
+        category: item.category || 'Lainnya',
+        type: 'expense',
+        walletId: item.walletId ?? null,
+        createdAt: new Date().toISOString(),
+      });
+      await db.recurring.update(item.id, { lastProcessedCycle: cycleStartDate });
+    });
+  }
+}
+
 /**
  * Meminta izin penyimpanan persisten agar IndexedDB tidak mudah dibersihkan browser.
  * @returns {Promise<boolean>}
@@ -59,4 +118,3 @@ export function computeCycleStartDate(resetDate, now = new Date()) {
     new Date(prevMonthDate.getFullYear(), prevMonthDate.getMonth(), prevResetDay),
   );
 }
-

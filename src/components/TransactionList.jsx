@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   ArrowDownLeft,
+  ArrowLeftRight,
   Car,
   Check,
   Coffee,
@@ -37,6 +38,10 @@ const CATEGORY_META = {
     Icon: ArrowDownLeft,
     badge: 'bg-safe/15 text-emerald-700 dark:text-safe',
   },
+  Transfer: {
+    Icon: ArrowLeftRight,
+    badge: 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300',
+  },
   Lainnya: {
     Icon: Tag,
     badge: 'bg-slate-200 text-slate-700 dark:bg-white/10 dark:text-off-white/80',
@@ -65,7 +70,18 @@ function formatTimeLabel(isoString, todayKey) {
   return `${dateStr} • ${timeStr}`;
 }
 
-export default function TransactionList({ transactions, hourlyRate, onDeleteWithUndo }) {
+export default function TransactionList({
+  transactions,
+  hourlyRate,
+  wallets = [],
+  isPrivacyMode = false,
+  onDeleteWithUndo,
+}) {
+  const walletNameMap = useMemo(
+    () => new Map(wallets.map((w) => [w.id, w.name])),
+    [wallets],
+  );
+  const displayMoney = (val) => (isPrivacyMode ? 'Rp ••••••' : formatIDR(val));
   const [editingId, setEditingId] = useState(null);
   const [editTitle, setEditTitle] = useState('');
   const [editAmount, setEditAmount] = useState('');
@@ -200,9 +216,13 @@ export default function TransactionList({ transactions, hourlyRate, onDeleteWith
                 {items.map((tx) => {
                   const isEditing = editingId === tx.id;
                   const isIncome = tx.type === 'income';
+                  const isTransfer = tx.type === 'transfer';
                   const meta = CATEGORY_META[tx.category] || CATEGORY_META.Lainnya;
                   const CatIcon = meta.Icon;
-                  const timeCost = !isIncome ? calculateTimeCost(tx.amount, hourlyRate) : null;
+                  const timeCost = !isIncome && !isTransfer
+                    ? calculateTimeCost(tx.amount, hourlyRate)
+                    : null;
+                  const walletName = tx.walletId ? walletNameMap.get(tx.walletId) : null;
 
                   if (isEditing) {
                     return (
@@ -280,6 +300,7 @@ export default function TransactionList({ transactions, hourlyRate, onDeleteWith
                           </p>
                           <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-off-white/55">
                             <span>{tx.category}</span>
+                            {walletName && !isTransfer && <span>• {walletName}</span>}
                             <span>• {formatTimeLabel(tx.createdAt, todayKey)}</span>
                             {timeCost && <span>• {timeCost.formatted}</span>}
                           </div>
@@ -288,14 +309,16 @@ export default function TransactionList({ transactions, hourlyRate, onDeleteWith
 
                       <div className="flex items-center gap-1.5 shrink-0">
                         <span
-                          className={`text-sm font-semibold ${
+                          className={`text-sm font-semibold tabular-nums ${
                             isIncome
                               ? 'text-emerald-600 dark:text-safe'
-                              : 'text-slate-900 dark:text-off-white'
+                              : isTransfer
+                                ? 'text-cyan-600 dark:text-cyan-400'
+                                : 'text-slate-900 dark:text-off-white'
                           }`}
                         >
                           {isIncome ? '+' : ''}
-                          {formatIDR(tx.amount)}
+                          {displayMoney(tx.amount)}
                         </span>
                         <button
                           type="button"

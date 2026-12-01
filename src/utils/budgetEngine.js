@@ -62,6 +62,7 @@ export function getRemainingDaysInCycle(resetDate, now = new Date()) {
 
 /**
  * Menghitung ringkasan Safe-to-Spend harian, pemasukan tambahan, dan status anggaran.
+ * Transaksi bertipe 'transfer' antar dompet tidak memengaruhi pengeluaran.
  * @param {object} settings
  * @param {Array<object>} [transactions]
  * @param {Date} [now]
@@ -80,6 +81,7 @@ export function calculateBudgetSummary(settings, transactions = [], now = new Da
   let incomeToday = 0;
 
   for (const tx of transactions) {
+    if (tx.type === 'transfer') continue;
     const txKey = toLocalDateKey(tx.createdAt);
     if (txKey < cycleStart) continue;
 
@@ -149,6 +151,7 @@ export function calculateAntiBoncosStreak(settings, transactions = [], now = new
   const spentByDay = new Map();
   const incomeByDay = new Map();
   for (const tx of transactions) {
+    if (tx.type === 'transfer') continue;
     const key = toLocalDateKey(tx.createdAt);
     if (key < cycleStart) continue;
     if (tx.type === 'income') {
@@ -158,7 +161,6 @@ export function calculateAntiBoncosStreak(settings, transactions = [], now = new
     }
   }
 
-  // Hitung hari dari cycleStart hingga today secara berurutan
   const [sy, sm, sd] = cycleStart.split('-').map(Number);
   const startDate = new Date(sy, sm - 1, sd);
   const todayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -187,6 +189,156 @@ export function calculateAntiBoncosStreak(settings, transactions = [], now = new
   }
 
   return streak;
+}
+
+/**
+ * Menghitung saldo terkini setiap dompet berdasarkan saldo awal dan riwayat transaksi.
+ * @param {Array<object>} wallets
+ * @param {Array<object>} transactions
+ */
+export function calculateWalletBalances(wallets = [], transactions = []) {
+  const balanceMap = new Map();
+  for (const w of wallets) {
+    balanceMap.set(w.id, w.initialBalance || 0);
+  }
+
+  for (const tx of transactions) {
+    const amount = tx.amount || 0;
+    if (tx.type === 'transfer') {
+      if (tx.walletId && balanceMap.has(tx.walletId)) {
+        balanceMap.set(tx.walletId, balanceMap.get(tx.walletId) - amount);
+      }
+      if (tx.targetWalletId && balanceMap.has(tx.targetWalletId)) {
+        balanceMap.set(tx.targetWalletId, balanceMap.get(tx.targetWalletId) + amount);
+      }
+    } else if (tx.type === 'income') {
+      if (tx.walletId && balanceMap.has(tx.walletId)) {
+        balanceMap.set(tx.walletId, balanceMap.get(tx.walletId) + amount);
+      }
+    } else {
+      if (tx.walletId && balanceMap.has(tx.walletId)) {
+        balanceMap.set(tx.walletId, balanceMap.get(tx.walletId) - amount);
+      }
+    }
+  }
+
+  return wallets.map((w) => ({
+    ...w,
+    balance: balanceMap.get(w.id) ?? (w.initialBalance || 0),
+  }));
+}
+
+/**
+ * Mensimulasikan dampak pembelian impulsif terhadap jatah harian sampai tanggal reset.
+ * @param {object} settings
+ * @param {Array<object>} transactions
+ * @param {number} purchaseAmount
+ * @param {Date} [now]
+ */
+export function simulateImpulsePurchase(settings, transactions = [], purchaseAmount, now = new Date()) {
+  const summary = calculateBudgetSummary(settings, transactions, now);
+  const amount = Math.max(0, Number(purchaseAmount) || 0);
+  const currentDailyLimit = summary.todayRemaining;
+  const remainingAfterPurchase = summary.totalRemaining - amount;
+  const newDailyLimit = Math.round(remainingAfterPurchase / summary.remainingDays);
+  const dailyDrop = Math.max(0, summary.todayInitialLimit - newDailyLimit);
+  const timeCost = calculateTimeCost(amount, settings.hourlyRate);
+
+  let verdict = 'safe';
+  let message = 'Masih aman! Jatah harianmu tetap positif sampai gajian.';
+  if (remainingAfterPurchase <= 0) {
+    verdict = 'danger';
+    message = 'Bahaya! Pembelian ini bakal bikin dana bebasmu minus.';
+  } else if (amount > summary.todayRemaining) {
+    verdict = 'warning';
+    message = 'Bisa beli, tapi hari ini langsung overbudget dan jatah besok ikut kepotong.';
+  }
+
+  return {
+    amount,
+    currentDailyLimit,
+    newDailyLimit,
+    dailyDrop,
+    remainingAfterPurchase,
+    remainingDays: summary.remainingDays,
+    timeCost,
+    verdict,
+    message,
+  };
+}
+
+/**
+ * Menghitung progres batas anggaran per kategori (Category Caps).
+ * @param {object} categoryCaps
+ * @param {Array<object>} transactions
+ */
+export function calculateCategoryProgress(categoryCaps = {}, transactions = []) {
+  const spentByCategory = new Map();
+  for (const tx of transactions) {
+    if (tx.type && tx.type !== 'expense') continue;
+    const cat = tx.category || 'Lainnya';
+    spentByCategory.set(cat, (spentByCategory.get(cat) || 0) + (tx.amount || 0));
+  }
+
+  return Object.entries(categoryCaps || {})
+    .filter(([, cap]) => Number(cap) > 0)
+    .map(([category, cap]) => {
+      const limit = Number(cap);
+      const spent = spentByCategory.get(category) || 0;
+      const pct = Math.min(100, Math.round((spent / limit) * 100));
+      return {
+        category,
+        limit,
+        spent,
+        pct,
+        isOver: spent > limit,
+      };
+    });
+}
+
+/**
+ * Menghitung patungan Split Bill termasuk pajak/service.
+ * @param {number} subtotal
+ * @param {number} taxPercent
+ * @param {number} peopleCount
+ */
+export function calculateSplitBill(subtotal, taxPercent = 0, peopleCount = 2) {
+  const base = Math.max(0, Number(subtotal) || 0);
+  const tax = Math.max(0, Number(taxPercent) || 0);
+  const people = Math.max(1, Math.round(Number(peopleCount) || 1));
+  const totalWithTax = Math.round(base * (1 + tax / 100));
+  const perPerson = Math.round(totalWithTax / people);
+  return { totalWithTax, perPerson, people };
+}
+
+/**
+ * Mengelompokkan total pengeluaran per bulan (YYYY-MM) untuk perbandingan antar siklus.
+ * @param {Array<object>} allTransactions
+ * @returns {Array<{ monthKey: string, label: string, total: number, count: number }>}
+ */
+export function calculateCycleHistory(allTransactions = []) {
+  const byMonth = new Map();
+  for (const tx of allTransactions) {
+    if (tx.type && tx.type !== 'expense') continue;
+    const dateKey = toLocalDateKey(tx.createdAt);
+    const monthKey = dateKey.slice(0, 7);
+    const prev = byMonth.get(monthKey) || { monthKey, total: 0, count: 0 };
+    prev.total += tx.amount || 0;
+    prev.count += 1;
+    byMonth.set(monthKey, prev);
+  }
+
+  return Array.from(byMonth.values())
+    .sort((a, b) => b.monthKey.localeCompare(a.monthKey))
+    .slice(0, 6)
+    .map((item) => {
+      const [y, m] = item.monthKey.split('-').map(Number);
+      const label = new Date(y, m - 1, 1).toLocaleDateString('id-ID', {
+        month: 'short',
+        year: 'numeric',
+      });
+      return { ...item, label };
+    });
 }
 
 /**

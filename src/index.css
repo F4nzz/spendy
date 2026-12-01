@@ -2,9 +2,20 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --color-slate-dark: #0F172A;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --color-slate-dark: #0B1120;
   --color-off-white: #F8FAFC;
   --color-safe: #10B981;
   --color-warning: #F59E0B;
   --color-overbudget: #EF4444;
+}
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
 }

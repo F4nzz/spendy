@@ -5,14 +5,20 @@ import { toLocalDateKey } from './budgetEngine.js';
  * Menyusun payload JSON terstruktur untuk backup Spendy.
  * @param {object|null} settings
  * @param {Array<object>} transactions
+ * @param {Array<object>} [wallets]
+ * @param {{ bills?: Array<object>, recurring?: Array<object>, goals?: Array<object> }} [extras]
  */
-export function buildBackupPayload(settings, transactions) {
+export function buildBackupPayload(settings, transactions, wallets = [], extras = {}) {
   return {
     app: 'Spendy',
-    version: 1,
+    version: 3,
     exportedAt: new Date().toISOString(),
     settings: settings || null,
+    wallets: wallets || [],
     transactions: transactions || [],
+    bills: extras.bills || [],
+    recurring: extras.recurring || [],
+    goals: extras.goals || [],
   };
 }
 
@@ -44,6 +50,18 @@ export function validateBackupPayload(input) {
     }
   }
 
+  const sanitizedWallets = Array.isArray(data.wallets)
+    ? data.wallets
+        .filter((w) => w && typeof w.name === 'string' && w.name.trim())
+        .map((w) => ({
+          id: w.id,
+          name: w.name.trim(),
+          type: w.type || 'cash',
+          initialBalance: Number(w.initialBalance) || 0,
+          color: w.color || 'emerald',
+        }))
+    : [];
+
   const sanitizedTransactions = data.transactions.map((tx, idx) => {
     if (
       !tx ||
@@ -62,13 +80,19 @@ export function validateBackupPayload(input) {
       amount: Math.round(tx.amount),
       category: tx.category || 'Lainnya',
       type: tx.type || 'expense',
+      walletId: tx.walletId ?? null,
+      targetWalletId: tx.targetWalletId ?? null,
       createdAt: new Date(tx.createdAt).toISOString(),
     };
   });
 
   return {
     settings: data.settings ? { ...data.settings, id: 1 } : null,
+    wallets: sanitizedWallets,
     transactions: sanitizedTransactions,
+    bills: Array.isArray(data.bills) ? data.bills : [],
+    recurring: Array.isArray(data.recurring) ? data.recurring : [],
+    goals: Array.isArray(data.goals) ? data.goals : [],
   };
 }
 
@@ -112,11 +136,19 @@ function triggerDownload(content, filename, mimeType) {
 }
 
 export async function exportBackupJson() {
-  const [settings, transactions] = await Promise.all([
+  const [settings, transactions, wallets, bills, recurring, goals] = await Promise.all([
     db.settings.get(1),
     db.transactions.orderBy('createdAt').reverse().toArray(),
+    db.wallets.toArray(),
+    db.bills.toArray(),
+    db.recurring.toArray(),
+    db.goals.toArray(),
   ]);
-  const payload = buildBackupPayload(settings, transactions);
+  const payload = buildBackupPayload(settings, transactions, wallets, {
+    bills,
+    recurring,
+    goals,
+  });
   const dateStr = toLocalDateKey(new Date());
   triggerDownload(
     JSON.stringify(payload, null, 2),
@@ -138,39 +170,55 @@ export async function exportTransactionsCsv() {
 
 /**
  * Mengimpor data backup ke IndexedDB dengan mode 'replace' atau 'merge'.
- * @param {{ settings: object|null, transactions: Array<object> }} validatedData
- * @param {'replace'|'merge'} mode
  */
 export async function importBackupData(validatedData, mode) {
-  return db.transaction('rw', db.settings, db.transactions, async () => {
-    if (mode === 'replace') {
-      await db.transactions.clear();
-      if (validatedData.settings) {
+  return db.transaction(
+    'rw',
+    [db.settings, db.wallets, db.transactions, db.bills, db.recurring, db.goals],
+    async () => {
+      if (mode === 'replace') {
+        await db.transactions.clear();
+        if (validatedData.wallets.length > 0) {
+          await db.wallets.clear();
+          await db.wallets.bulkPut(validatedData.wallets);
+        }
+        if (validatedData.bills.length > 0) {
+          await db.bills.clear();
+          await db.bills.bulkPut(validatedData.bills);
+        }
+        if (validatedData.recurring.length > 0) {
+          await db.recurring.clear();
+          await db.recurring.bulkPut(validatedData.recurring);
+        }
+        if (validatedData.goals.length > 0) {
+          await db.goals.clear();
+          await db.goals.bulkPut(validatedData.goals);
+        }
+        if (validatedData.settings) {
+          await db.settings.put({ ...validatedData.settings, id: 1 });
+        }
+        if (validatedData.transactions.length > 0) {
+          await db.transactions.bulkAdd(validatedData.transactions);
+        }
+        return { added: validatedData.transactions.length };
+      }
+
+      const existing = await db.transactions.toArray();
+      const existingKeys = new Set(
+        existing.map((tx) => `${tx.createdAt}|${tx.title}|${tx.amount}`),
+      );
+      const toInsert = validatedData.transactions.filter(
+        (tx) => !existingKeys.has(`${tx.createdAt}|${tx.title}|${tx.amount}`),
+      );
+
+      const currentSettings = await db.settings.get(1);
+      if (!currentSettings && validatedData.settings) {
         await db.settings.put({ ...validatedData.settings, id: 1 });
       }
-      if (validatedData.transactions.length > 0) {
-        await db.transactions.bulkAdd(validatedData.transactions);
+      if (toInsert.length > 0) {
+        await db.transactions.bulkAdd(toInsert);
       }
-      return { added: validatedData.transactions.length };
-    }
-
-    // Mode merge: hindari duplikasi transaksi berdasarkan signature waktu + judul + nominal
-    const existing = await db.transactions.toArray();
-    const existingKeys = new Set(
-      existing.map((tx) => `${tx.createdAt}|${tx.title}|${tx.amount}`),
-    );
-    const toInsert = validatedData.transactions.filter(
-      (tx) => !existingKeys.has(`${tx.createdAt}|${tx.title}|${tx.amount}`),
-    );
-
-    const currentSettings = await db.settings.get(1);
-    if (!currentSettings && validatedData.settings) {
-      await db.settings.put({ ...validatedData.settings, id: 1 });
-    }
-    if (toInsert.length > 0) {
-      await db.transactions.bulkAdd(toInsert);
-    }
-    return { added: toInsert.length };
-  });
+      return { added: toInsert.length };
+    },
+  );
 }
-

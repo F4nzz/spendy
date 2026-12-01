@@ -31,6 +31,12 @@ const CATEGORY_KEYWORDS = {
   ],
 };
 
+const WALLET_KEYWORDS = {
+  Tunai: ['cash', 'tunai', 'uang pas'],
+  'E-Wallet': ['qris', 'gopay', 'dana', 'ovo', 'shopeepay', 'spay', 'linkaja', 'ewallet'],
+  Bank: ['bank', 'bca', 'mandiri', 'bri', 'bni', 'jago', 'seabank', 'debit', 'tf', 'transfer'],
+};
+
 const AMOUNT_REGEX = /(?:^|\s)(?:rp\.?\s*)?(\d+(?:[.,]\d+)?)\s*(jt|juta|k|rb|ribu)?(?=\s|$|[.,!?])/i;
 
 function parseMatchedAmount(numStr, suffix) {
@@ -72,7 +78,25 @@ export function detectCategory(text) {
 }
 
 /**
- * Memecah input teks 1-baris menjadi nominal, judul, kategori, dan tipe (expense/income).
+ * Mendeteksi nama dompet yang cocok dari kata kunci teks (Tunai / E-Wallet / Bank).
+ * @param {string} text
+ * @returns {string | null}
+ */
+export function detectWalletHint(text) {
+  const lower = (text || '').toLowerCase();
+  for (const [walletName, keywords] of Object.entries(WALLET_KEYWORDS)) {
+    for (const keyword of keywords) {
+      const pattern = new RegExp(`\\b${keyword}\\b`, 'i');
+      if (pattern.test(lower)) {
+        return walletName;
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Memecah input teks 1-baris menjadi nominal, judul, kategori, tipe, dan petunjuk dompet.
  * Awalan "+" menandakan pemasukan tambahan (misal: "+500rb bonus").
  * @param {string} rawText
  */
@@ -85,6 +109,7 @@ export function parseTransactionInput(rawText) {
       amount: 0,
       category: 'Lainnya',
       type: 'expense',
+      walletHint: null,
       isValid: false,
     };
   }
@@ -106,6 +131,8 @@ export function parseTransactionInput(rawText) {
   }
 
   const category = isIncome ? 'Pemasukan' : detectCategory(title || workingText);
+  const walletHint = detectWalletHint(workingText);
+
   if (!title) {
     title = isIncome ? 'Pemasukan Tambahan' : category;
   }
@@ -116,6 +143,7 @@ export function parseTransactionInput(rawText) {
     amount: Number.isFinite(amount) && amount > 0 ? amount : 0,
     category,
     type: isIncome ? 'income' : 'expense',
+    walletHint,
     isValid: Number.isFinite(amount) && amount > 0,
   };
 }
