@@ -105,7 +105,7 @@ export default function OnboardingModal() {
             <label className="block space-y-1.5">
               <span className="flex items-center gap-1.5 text-xs font-medium text-off-white/80">
                 <Receipt className="h-3.5 w-3.5 text-warning" />
-                Tagihan Wajib (Rp)
+                Alokasi Tagihan
               </span>
               <input
                 type="text"
@@ -115,12 +115,15 @@ export default function OnboardingModal() {
                 placeholder="1000000"
                 className="w-full rounded-xl border border-white/15 bg-white/5 px-3.5 py-2.5 text-sm text-off-white outline-none focus:border-safe"
               />
+              <span className="block text-[10px] text-off-white/50">
+                Dana dikunci (kos, cicilan)
+              </span>
             </label>
 
             <label className="block space-y-1.5">
               <span className="flex items-center gap-1.5 text-xs font-medium text-off-white/80">
                 <PiggyBank className="h-3.5 w-3.5 text-safe" />
-                Target Tabungan (Rp)
+                Alokasi Tabungan
               </span>
               <input
                 type="text"
@@ -130,6 +133,9 @@ export default function OnboardingModal() {
                 placeholder="500000"
                 className="w-full rounded-xl border border-white/15 bg-white/5 px-3.5 py-2.5 text-sm text-off-white outline-none focus:border-safe"
               />
+              <span className="block text-[10px] text-off-white/50">
+                Dana disisihkan di awal
+              </span>
             </label>
           </div>
 

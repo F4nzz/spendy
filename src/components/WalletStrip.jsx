@@ -166,7 +166,7 @@ export default function WalletStrip({ wallets = [], isPrivacyMode = false }) {
                   <WalletIcon className="h-3.5 w-3.5" />
                 </div>
                 <span className="text-[10px] text-slate-400 dark:text-off-white/40">
-                  Ketuk edit
+                  Ubah saldo
                 </span>
               </div>
               <p className="mt-2 truncate text-xs font-medium text-slate-600 dark:text-off-white/70">
@@ -292,7 +292,7 @@ export default function WalletStrip({ wallets = [], isPrivacyMode = false }) {
 
                 <label className="block space-y-1">
                   <span className="text-[11px] text-slate-500 dark:text-off-white/60">
-                    Saldo Awal / Alokasi (Rp)
+                    Saldo Awal Dompet (Rp)
                   </span>
                   <input
                     type="text"
@@ -302,6 +302,9 @@ export default function WalletStrip({ wallets = [], isPrivacyMode = false }) {
                     placeholder="500000"
                     className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 outline-none focus:border-safe dark:border-white/15 dark:bg-white/5 dark:text-off-white"
                   />
+                  <span className="block text-[10px] text-slate-400 dark:text-off-white/45">
+                    Saldo awal sebelum transaksi tercatat
+                  </span>
                 </label>
 
                 {error && <p className="text-xs text-overbudget">{error}</p>}

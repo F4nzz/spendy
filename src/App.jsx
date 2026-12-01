@@ -194,14 +194,14 @@ export default function App() {
                   Spendy
                 </h1>
                 <p className="text-[11px] font-medium text-slate-500 tabular-nums dark:text-off-white/60">
-                  Dana bebas: {isPrivacyMode ? 'Rp ••••••' : formatIDR(summary.totalRemaining)}
+                  Sisa uang jajan: {isPrivacyMode ? 'Rp ••••••' : formatIDR(summary.totalRemaining)}
                 </p>
               </div>
             </div>
 
             <div className="flex items-center gap-1.5">
               <span className="rounded-full border border-slate-200 bg-white/80 px-2.5 py-1 text-[11px] font-medium text-slate-600 backdrop-blur-sm dark:border-white/10 dark:bg-white/5 dark:text-off-white/70">
-                Reset {settings.resetDate}
+                Gajian tgl {settings.resetDate}
               </span>
               <button
                 type="button"

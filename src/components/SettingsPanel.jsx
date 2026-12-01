@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Bell, Check, Download, FileSpreadsheet, Lock, Save, ShieldAlert, Upload } from 'lucide-react';
+import { Bell, Check, Download, FileSpreadsheet, Lock, PiggyBank, Receipt, Save, ShieldAlert, Upload } from 'lucide-react';
 import { computeCycleStartDate, db } from '../db/database.js';
 import { formatIDR } from '../utils/budgetEngine.js';
 import { hashPin } from '../utils/pinLock.js';
@@ -130,8 +130,9 @@ export default function SettingsPanel({ settings }) {
 
         <div className="grid grid-cols-2 gap-3">
           <label className="block space-y-1">
-            <span className="text-xs text-slate-600 dark:text-off-white/75">
-              Tagihan Wajib (Rp)
+            <span className="flex items-center gap-1 text-xs font-medium text-slate-700 dark:text-off-white/80">
+              <Receipt className="h-3.5 w-3.5 text-warning shrink-0" />
+              <span>Alokasi Tagihan</span>
             </span>
             <input
               type="text"
@@ -140,10 +141,14 @@ export default function SettingsPanel({ settings }) {
               onChange={(e) => setFixedBills(e.target.value)}
               className={INPUT_CLASS}
             />
+            <span className="block text-[10px] text-slate-400 dark:text-off-white/50">
+              Dana dikunci (kos, cicilan)
+            </span>
           </label>
           <label className="block space-y-1">
-            <span className="text-xs text-slate-600 dark:text-off-white/75">
-              Target Tabungan (Rp)
+            <span className="flex items-center gap-1 text-xs font-medium text-slate-700 dark:text-off-white/80">
+              <PiggyBank className="h-3.5 w-3.5 text-safe shrink-0" />
+              <span>Alokasi Tabungan</span>
             </span>
             <input
               type="text"
@@ -152,6 +157,9 @@ export default function SettingsPanel({ settings }) {
               onChange={(e) => setSavingsTarget(e.target.value)}
               className={INPUT_CLASS}
             />
+            <span className="block text-[10px] text-slate-400 dark:text-off-white/50">
+              Dana disisihkan di awal
+            </span>
           </label>
         </div>
 
@@ -183,24 +191,32 @@ export default function SettingsPanel({ settings }) {
           </label>
           {enableTimeCost && (
             <div className="grid grid-cols-2 gap-2.5">
-              <input
-                type="number"
-                min="1"
-                max="31"
-                value={workDaysPerMonth}
-                onChange={(e) => setWorkDaysPerMonth(e.target.value)}
-                aria-label="Hari kerja per bulan"
-                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 outline-none focus:border-safe dark:border-white/15 dark:bg-slate-dark dark:text-off-white"
-              />
-              <input
-                type="number"
-                min="1"
-                max="24"
-                value={workHoursPerDay}
-                onChange={(e) => setWorkHoursPerDay(e.target.value)}
-                aria-label="Jam kerja per hari"
-                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 outline-none focus:border-safe dark:border-white/15 dark:bg-slate-dark dark:text-off-white"
-              />
+              <label className="block space-y-1">
+                <span className="text-[11px] text-slate-500 dark:text-off-white/60">
+                  Hari kerja / bulan
+                </span>
+                <input
+                  type="number"
+                  min="1"
+                  max="31"
+                  value={workDaysPerMonth}
+                  onChange={(e) => setWorkDaysPerMonth(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 outline-none focus:border-safe dark:border-white/15 dark:bg-slate-dark dark:text-off-white"
+                />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-[11px] text-slate-500 dark:text-off-white/60">
+                  Jam kerja / hari
+                </span>
+                <input
+                  type="number"
+                  min="1"
+                  max="24"
+                  value={workHoursPerDay}
+                  onChange={(e) => setWorkHoursPerDay(e.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 outline-none focus:border-safe dark:border-white/15 dark:bg-slate-dark dark:text-off-white"
+                />
+              </label>
               <p className="col-span-2 text-[11px] text-slate-500 dark:text-off-white/60">
                 Tarif waktu:{' '}
                 <strong className="text-slate-900 dark:text-off-white">

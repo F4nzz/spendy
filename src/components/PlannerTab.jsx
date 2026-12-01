@@ -369,42 +369,58 @@ export default function PlannerTab({
         </div>
 
         <div className="grid grid-cols-2 gap-2">
-          <input
-            type="text"
-            value={splitTitle}
-            onChange={(e) => setSplitTitle(e.target.value)}
-            placeholder="Judul patungan"
-            className="col-span-2 rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-900 outline-none focus:border-safe dark:border-white/15 dark:bg-white/5 dark:text-off-white"
-          />
-          <input
-            type="text"
-            inputMode="numeric"
-            value={splitSubtotal}
-            onChange={(e) => setSplitSubtotal(e.target.value)}
-            placeholder="Total bill (Rp)"
-            className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-900 outline-none focus:border-safe dark:border-white/15 dark:bg-white/5 dark:text-off-white"
-          />
+          <label className="col-span-2 block space-y-1">
+            <span className="text-[11px] text-slate-500 dark:text-off-white/55">
+              Nama acara / patungan
+            </span>
+            <input
+              type="text"
+              value={splitTitle}
+              onChange={(e) => setSplitTitle(e.target.value)}
+              placeholder="Patungan Nongkrong"
+              className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-900 outline-none focus:border-safe dark:border-white/15 dark:bg-white/5 dark:text-off-white"
+            />
+          </label>
+          <label className="block space-y-1">
+            <span className="text-[11px] text-slate-500 dark:text-off-white/55">
+              Total struk (Rp)
+            </span>
+            <input
+              type="text"
+              inputMode="numeric"
+              value={splitSubtotal}
+              onChange={(e) => setSplitSubtotal(e.target.value)}
+              placeholder="150000"
+              className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-900 outline-none focus:border-safe dark:border-white/15 dark:bg-white/5 dark:text-off-white"
+            />
+          </label>
           <div className="grid grid-cols-2 gap-1.5">
-            <input
-              type="number"
-              min="0"
-              max="50"
-              value={splitTax}
-              onChange={(e) => setSplitTax(e.target.value)}
-              aria-label="Pajak persen"
-              placeholder="Tax %"
-              className="rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-2 text-xs text-slate-900 outline-none focus:border-safe dark:border-white/15 dark:bg-white/5 dark:text-off-white"
-            />
-            <input
-              type="number"
-              min="1"
-              max="50"
-              value={splitPeople}
-              onChange={(e) => setSplitPeople(e.target.value)}
-              aria-label="Jumlah orang"
-              placeholder="Org"
-              className="rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-2 text-xs text-slate-900 outline-none focus:border-safe dark:border-white/15 dark:bg-white/5 dark:text-off-white"
-            />
+            <label className="block space-y-1">
+              <span className="text-[11px] text-slate-500 dark:text-off-white/55">
+                Pajak %
+              </span>
+              <input
+                type="number"
+                min="0"
+                max="50"
+                value={splitTax}
+                onChange={(e) => setSplitTax(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-2 text-xs text-slate-900 outline-none focus:border-safe dark:border-white/15 dark:bg-white/5 dark:text-off-white"
+              />
+            </label>
+            <label className="block space-y-1">
+              <span className="text-[11px] text-slate-500 dark:text-off-white/55">
+                Orang
+              </span>
+              <input
+                type="number"
+                min="1"
+                max="50"
+                value={splitPeople}
+                onChange={(e) => setSplitPeople(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-2 text-xs text-slate-900 outline-none focus:border-safe dark:border-white/15 dark:bg-white/5 dark:text-off-white"
+              />
+            </label>
           </div>
         </div>
 
