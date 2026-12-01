@@ -77,6 +77,16 @@ test('calculateBudgetSummary ignores transfers and computes +income', () => {
   assert.equal(summary.todayInitialLimit, 200_000);
   assert.equal(summary.todayRemaining, 150_000);
   assert.equal(summary.totalSpent, 50_000);
+
+  const realWalletSummary = calculateBudgetSummary(
+    { ...settings, useWalletAsBudget: true },
+    [{ amount: 20_000, type: 'expense', createdAt: '2026-12-15T08:00:00' }],
+    now,
+    80_000,
+  );
+  assert.equal(realWalletSummary.todayInitialLimit, 10_000);
+  assert.equal(realWalletSummary.todayRemaining, -10_000);
+  assert.equal(realWalletSummary.totalRemaining, 80_000);
 });
 
 test('calculateWalletBalances tracks expense, income, and transfers', () => {

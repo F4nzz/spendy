@@ -66,8 +66,14 @@ export function getRemainingDaysInCycle(resetDate, now = new Date()) {
  * @param {object} settings
  * @param {Array<object>} [transactions]
  * @param {Date} [now]
+ * @param {number|null} [totalWalletBalance]
  */
-export function calculateBudgetSummary(settings, transactions = [], now = new Date()) {
+export function calculateBudgetSummary(
+  settings,
+  transactions = [],
+  now = new Date(),
+  totalWalletBalance = null,
+) {
   const initialFreeFunds = Math.max(
     0,
     (settings.cycleBudget || 0) - (settings.fixedBills || 0) - (settings.savingsTarget || 0),
@@ -96,12 +102,18 @@ export function calculateBudgetSummary(settings, transactions = [], now = new Da
   }
 
   const remainingDays = getRemainingDaysInCycle(settings.resetDate || 1, now);
+  const useRealWallet = Boolean(settings.useWalletAsBudget) && totalWalletBalance !== null;
+
   const availableBeforeToday = initialFreeFunds + incomeBeforeToday - spentBeforeToday;
-  const todayInitialLimit = Math.round((availableBeforeToday + incomeToday) / remainingDays);
+  const todayInitialLimit = useRealWallet
+    ? Math.round((totalWalletBalance + spentToday) / remainingDays)
+    : Math.round((availableBeforeToday + incomeToday) / remainingDays);
   const todayRemaining = todayInitialLimit - spentToday;
   const totalIncome = incomeBeforeToday + incomeToday;
   const totalSpent = spentBeforeToday + spentToday;
-  const totalRemaining = initialFreeFunds + totalIncome - totalSpent;
+  const totalRemaining = useRealWallet
+    ? totalWalletBalance
+    : initialFreeFunds + totalIncome - totalSpent;
 
   let status = 'safe';
   let microcopy = 'Aman banget! Hari ini masih bisa jajan';

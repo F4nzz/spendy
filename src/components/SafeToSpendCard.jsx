@@ -48,6 +48,7 @@ export default function SafeToSpendCard({
   streak = 0,
   isPrivacyMode = false,
   totalWalletBalance = 0,
+  useWalletAsBudget = false,
   onSyncToWallets,
   onOpenImpulseCheck,
 }) {
@@ -56,7 +57,7 @@ export default function SafeToSpendCard({
   const spentTimeCost = calculateTimeCost(summary.spentToday, hourlyRate);
   const displayMoney = (val) => (isPrivacyMode ? 'Rp ••••••' : formatIDR(val));
   const hasWalletMismatch =
-    totalWalletBalance > 0 && totalWalletBalance < summary.totalRemaining;
+    !useWalletAsBudget && totalWalletBalance > 0 && totalWalletBalance < summary.totalRemaining;
 
   return (
     <section

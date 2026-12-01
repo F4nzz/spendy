@@ -168,25 +168,21 @@ export default function App() {
   const cycleTransactions = allTransactions.filter(
     (tx) => toLocalDateKey(tx.createdAt) >= cycleStart,
   );
-  const summary = calculateBudgetSummary(settings, cycleTransactions);
-  const streak = calculateAntiBoncosStreak(settings, cycleTransactions);
   const walletsWithBalances = calculateWalletBalances(rawWallets, allTransactions);
   const totalWalletBalance = walletsWithBalances.reduce(
     (sum, w) => sum + (w.balance || 0),
     0,
   );
+  const summary = calculateBudgetSummary(
+    settings,
+    cycleTransactions,
+    new Date(),
+    totalWalletBalance,
+  );
+  const streak = calculateAntiBoncosStreak(settings, cycleTransactions);
 
   async function handleSyncBudgetToWallets() {
-    if (totalWalletBalance <= 0) return;
-    const adjustedCycleBudget =
-      totalWalletBalance +
-      (settings.fixedBills || 0) +
-      (settings.savingsTarget || 0) +
-      summary.totalSpent -
-      summary.totalIncome;
-    await db.settings.update(1, {
-      cycleBudget: Math.max(0, adjustedCycleBudget),
-    });
+    await db.settings.update(1, { useWalletAsBudget: true });
   }
 
   return (
@@ -272,6 +268,7 @@ export default function App() {
               streak={streak}
               isPrivacyMode={isPrivacyMode}
               totalWalletBalance={totalWalletBalance}
+              useWalletAsBudget={Boolean(settings.useWalletAsBudget)}
               onSyncToWallets={handleSyncBudgetToWallets}
               onOpenImpulseCheck={() => setShowImpulseModal(true)}
             />

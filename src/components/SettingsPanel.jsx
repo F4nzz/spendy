@@ -238,6 +238,27 @@ export default function SettingsPanel({ settings, totalWalletBalance = 0 }) {
           )}
         </div>
 
+        <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3 space-y-2 dark:border-white/10 dark:bg-white/5">
+          <label className="flex items-center justify-between cursor-pointer text-xs">
+            <div>
+              <span className="font-medium text-slate-800 dark:text-off-white/85 block">
+                Ikuti Saldo Real Dompet
+              </span>
+              <span className="text-[10px] text-slate-500 dark:text-off-white/55">
+                Hitung jatah harian dari total dompet ({formatIDR(totalWalletBalance)}) tanpa mengubah gaji siklus
+              </span>
+            </div>
+            <input
+              type="checkbox"
+              checked={Boolean(settings.useWalletAsBudget)}
+              onChange={(e) =>
+                db.settings.update(1, { useWalletAsBudget: e.target.checked })
+              }
+              className="h-4 w-4 shrink-0 accent-safe"
+            />
+          </label>
+        </div>
+
         <div className="flex items-center justify-between text-xs px-1">
           <span className="text-slate-500 dark:text-off-white/65">Dana Bebas Siklus</span>
           <span
