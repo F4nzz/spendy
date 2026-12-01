@@ -1,0 +1,10 @@
+@import "tailwindcss";
+
+@theme {
+  --color-slate-dark: #0F172A;
+  --color-off-white: #F8FAFC;
+  --color-safe: #10B981;
+  --color-warning: #F59E0B;
+  --color-overbudget: #EF4444;
+}
+
