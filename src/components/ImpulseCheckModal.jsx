@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUp, BookOpen, Bot, Clock, Sparkles, X } from 'lucide-react';
+import { ArrowUp, BookOpen, Bot, Clock, PiggyBank, Sparkles, X } from 'lucide-react';
 import { db } from '../db/database.js';
 import {
   calculateBudgetSummary,
@@ -9,10 +9,18 @@ import {
 import { parseTransactionInput } from '../utils/smartParser.js';
 
 const QUICK_PROMPTS = [
+  'Roast Aku 🔥',
+  'Cek Tagihan 📋',
+  'Tantangan 🎯',
   'Analisis Duitku 📊',
   'Bagi gaji 3jt',
-  'Cara ngolah duit 💡',
-  'Sepatu 350rb',
+  'Sepatu 600rb',
+];
+
+const PERSONAS = [
+  { id: 'sarkas', label: 'Sarkas 🔥' },
+  { id: 'bestie', label: 'Bestie 💖' },
+  { id: 'mentor', label: 'Mentor 👔' },
 ];
 
 const VERDICT_BADGE = {
@@ -30,8 +38,8 @@ const VERDICT_LABEL = {
 const MINI_LITERACY_TIPS = [
   'Aturan 24 Jam: Tunda beli barang non-kebutuhan minimal 24 jam. Kalau besok udah nggak kepengen, berarti tadi cuma lapar mata.',
   'Latte Factor: Jajan kecil Rp 25rb tiap hari kelihatan receh, tapi sebulan tembus Rp 750rb lho!',
-  'Pay Yourself First: Sisihkan tabungan di awal saat uang masuk, bukan nunggu sisa akhir bulan (yang biasanya nggak pernah sisa).',
-  'Anti-Paylater Konsumtif: Kalau sekarang belum mampu beli cash, nyicil buat gaya hidup cuma bikin gaji bulan depan udah habis sebelum cair.',
+  'Pay Yourself First: Sisihkan tabungan di awal saat uang masuk, bukan nunggu sisa akhir bulan.',
+  'Anti-Paylater Konsumtif: Kalau belum mampu beli cash, nyicil buat gaya hidup cuma motong gaji bulan depan.',
   'Rumus 2x Harga: Buat barang tersier/hobi, idealnya kamu baru "mampu" kalau punya uang dingin minimal 2x harga barangnya.',
 ];
 
@@ -39,32 +47,32 @@ const LITERACY_TOPICS = [
   {
     keywords: ['ngolah', 'kelola', 'atur duit', 'atur uang', 'cara atur'],
     title: 'Panduan Ngolah Duit Anti-Boncos',
-    body: 'Langkah simpel ngolah duit begitu uang masuk:\n1. Pisahkan pos di Dompet (Bank buat tabungan/tagihan, E-Wallet/Tunai khusus jajan).\n2. Kunci 10–20% di awal buat tabungan (jangan nunggu sisa).\n3. Ikuti batas Safe-to-Spend harian di Home.\n4. Mau aku hitungkan pembagian gajimu? Ketik aja misal: "Bagi gaji 3jt"!',
+    body: 'Langkah simpel ngolah duit begitu uang masuk:\n1. Pisahkan pos di Dompet (Bank buat tabungan/tagihan, E-Wallet/Tunai khusus jajan).\n2. Kunci 10–20% di awal buat tabungan.\n3. Ikuti batas Safe-to-Spend harian di Home.\n4. Ketik misal "Bagi gaji 3jt" kalau mau aku hitungkan alokasinya!',
   },
   {
     keywords: ['50/30/20', '50 30 20', 'bagi gaji', 'atur gaji'],
     title: 'Rumus 50 / 30 / 20',
-    body: 'Formula klasik biar anti-boncos:\n• 50% Kebutuhan wajib (makan pokok, kos, transport, tagihan)\n• 30% Keinginan / jajan / hiburan\n• 20% Tabungan & dana darurat.\nKamu juga bisa ketik nominal gajimu, misal "Bagi gaji 3,5jt", biar aku langsung hitungkan angka Rupiah-nya!',
+    body: 'Formula klasik biar anti-boncos:\n• 50% Kebutuhan wajib (makan pokok, kos, transport, tagihan)\n• 30% Keinginan / jajan / hiburan\n• 20% Tabungan & dana darurat.\nKetik nominal gajimu (misal "Bagi gaji 3,5jt") biar langsung aku hitungkan!',
   },
   {
     keywords: ['darurat', 'emergency', 'dana darurat'],
     title: 'Dana Darurat Wajib Punya',
-    body: 'Dana darurat itu tameng hidup biar nggak panik kalau HP rusak, sakit, atau resign mendadak. Target ideal untuk single: 3–6x pengeluaran bulanan. Simpan di rekening terpisah yang gampang dicairkan, bukan dicampur di dompet jajan!',
+    body: 'Dana darurat itu tameng hidup biar nggak panik kalau HP rusak, sakit, atau resign mendadak. Target ideal single: 3–6x pengeluaran bulanan, simpan terpisah dari dompet jajan!',
   },
   {
     keywords: ['paylater', 'cicilan', 'utang', 'pinjol', 'kredit'],
     title: 'Waspada Jebakan Paylater',
-    body: 'Paylater itu bukan "uang tambahan", tapi utang yang memotong gajimu bulan depan plus bunga/biaya admin. Batas aman total cicilan maksimal 30% dari penghasilan. Jangan pernah nyicil buat jajan atau barang impulsif!',
+    body: 'Paylater bukan uang tambahan, tapi utang yang motong gaji bulan depan plus bunga/admin. Batas aman total cicilan maksimal 30% penghasilan. Hindari nyicil barang konsumtif!',
   },
   {
     keywords: ['nabung', 'tabung', 'invest', 'investasi', 'sinking'],
     title: 'Nabung Dulu, Baru Jajan',
-    body: 'Kesalahan paling sering: jajan dulu baru nabung sisanya. Ubah polanya:\n• Begitu uang masuk, langsung sisihkan minimal 10–20% ke tabungan/Celengan Target di tab Rencana.\n• Kalau ada sisa jatah harian yang nggak kepake, kumpulin ke celengan biar makin cepet kekumpul!',
+    body: 'Begitu uang masuk, langsung pisahkan 10–20% ke rekening tabungan atau Celengan Target di tab Rencana. Sisanya baru dikelola lewat Safe-to-Spend harian!',
   },
   {
     keywords: ['tips', 'literasi', 'hemat', 'boncos', 'boros', 'saran'],
     title: 'Tips Anti-Boncos Harian',
-    body: '1. Catat pengeluaran di bawah 3 detik biar sadar ke mana uang lari.\n2. Pakai aturan 24 jam sebelum checkout e-commerce.\n3. Pisahkan dompet jajan & dompet tabungan (pakai fitur Dompet di Home).\n4. Cek Silent Drain di tab Analitik — musuh terbesar dompet sering kali jajan kecil yang terlalu sering!',
+    body: '1. Pakai aturan 24 jam sebelum checkout e-commerce.\n2. Pisahkan dompet jajan & dompet tabungan.\n3. Cek Silent Drain di tab Analitik — musuh terbesar dompet sering kali jajan kecil yang terlalu sering!',
   },
 ];
 
@@ -72,35 +80,125 @@ function pickRandom(list) {
   return list[Math.floor(Math.random() * list.length)];
 }
 
+function getWelcomeByPersona(persona) {
+  if (persona === 'bestie') {
+    return 'Hai bestie! 💖 Aku Spendy Buddy. Mau cek barang impian, cek tagihan, minta tantangan hemat, atau analisis dompetmu? Spill aja di sini ya!';
+  }
+  if (persona === 'mentor') {
+    return 'Halo. Saya Spendy Buddy, asisten literasi finansial Anda. Silakan ketik simulasi pembelian (misal "Sepatu 350rb"), "Analisis Duitku", "Cek Tagihan", atau "Bagi gaji 3jt".';
+  }
+  return 'Woi! Aku Spendy Buddy 🔥 Bisa cek aman nggaknya beli barang ("Sepatu 350rb"), roast pengeluaranmu ("Roast Aku"), cek tagihan, sampai bagi gaji ("Bagi gaji 3jt")!';
+}
+
 function matchLiteracyTopic(text) {
   const lower = text.toLowerCase();
   for (const topic of LITERACY_TOPICS) {
-    if (topic.keywords.some((kw) => lower.includes(kw))) {
-      return topic;
-    }
+    if (topic.keywords.some((kw) => lower.includes(kw))) return topic;
   }
   return null;
 }
 
-function isPersonalDiagnosisQuery(text) {
-  const lower = text.toLowerCase();
-  return [
-    'analisis',
-    'analisa',
-    'cek kondisi',
-    'duitku',
-    'keuanganku',
-    'evaluasi',
-    'dompetku',
-    'rapor',
-  ].some((kw) => lower.includes(kw));
+function buildRoastReply(transactions, persona) {
+  const expenses = transactions.filter((t) => !t.type || t.type === 'expense');
+  if (expenses.length === 0) {
+    return {
+      title: 'Roast Pengeluaran 🔥',
+      body:
+        persona === 'mentor'
+          ? 'Belum ada pengeluaran tercatat pada siklus ini. Pertahankan disiplin pencatatan Anda.'
+          : 'Lah, masih bersih banget nih belum ada pengeluaran? Antara kamu emang suci hemat banget, atau pura-pura lupa nyatet jajan tadi siang 🤨',
+    };
+  }
+
+  const catMap = new Map();
+  const itemMap = new Map();
+  let totalSpent = 0;
+
+  for (const tx of expenses) {
+    totalSpent += tx.amount || 0;
+    const cat = tx.category || 'Lainnya';
+    const cPrev = catMap.get(cat) || { name: cat, count: 0, total: 0 };
+    cPrev.count += 1;
+    cPrev.total += tx.amount || 0;
+    catMap.set(cat, cPrev);
+
+    const key = tx.title.toLowerCase();
+    const iPrev = itemMap.get(key) || { name: tx.title, count: 0, total: 0 };
+    iPrev.count += 1;
+    iPrev.total += tx.amount || 0;
+    itemMap.set(key, iPrev);
+  }
+
+  const topCat = Array.from(catMap.values()).sort((a, b) => b.total - a.total)[0];
+  const topItem = Array.from(itemMap.values()).sort((a, b) => b.count - a.count || b.total - a.total)[0];
+
+  if (persona === 'bestie') {
+    return {
+      title: 'Evaluasi Manja 💖',
+      body: `Bestie, total pengeluaranmu siklus ini udah ${formatIDR(totalSpent)} (${expenses.length}x transaksi). Paling banyak lari ke "${topCat.name}" (${formatIDR(topCat.total)}), terutama "${topItem.name}" (${topItem.count}x). Yuk pelan-pelan direm dikit biar akhir bulan tetap tenang ya!`,
+    };
+  }
+
+  if (persona === 'mentor') {
+    return {
+      title: 'Audit Pengeluaran Siklus 👔',
+      body: `Total pengeluaran tercatat: ${formatIDR(totalSpent)} dari ${expenses.length} transaksi.\n• Pos terbesar: ${topCat.name} (${formatIDR(topCat.total)}).\n• Item tersering: ${topItem.name} (${topItem.count}x, total ${formatIDR(topItem.total)}).\nRekomendasi: kurangi frekuensi di kategori ${topCat.name} minimal 20% minggu depan.`,
+    };
+  }
+
+  return {
+    title: 'Roast Pengeluaran 🔥',
+    body: `Waduh, total udah habis ${formatIDR(totalSpent)} dari ${expenses.length}x transaksi nih! 💀\nJuara borosmu di "${topCat.name}" (${formatIDR(topCat.total)}), apalagi "${topItem.name}" udah ${topItem.count}x beli (total ${formatIDR(topItem.total)}). Ini lagi hobi jajan atau lagi ngasih makan ego sih? Rem woi! 🚦`,
+  };
 }
 
-function isSalarySplitQuery(text) {
-  const lower = text.toLowerCase();
-  return ['bagi gaji', 'olah gaji', 'atur gaji', 'olah duit', 'bagi duit', 'alokasi'].some(
-    (kw) => lower.includes(kw),
-  );
+function buildBillsReply(bills, recurring) {
+  const unpaid = bills.filter((b) => !b.isPaid);
+  const unpaidTotal = unpaid.reduce((s, b) => s + (b.amount || 0), 0);
+
+  let lines = [];
+  if (bills.length === 0) {
+    lines.push('• Belum ada tagihan wajib di tab Rencana.');
+  } else if (unpaid.length === 0) {
+    lines.push(`• Mantap! Semua ${bills.length} tagihan wajib siklus ini sudah LUNAS 🎉`);
+  } else {
+    lines.push(`• Masih ada ${unpaid.length} tagihan BELUM lunas (total ${formatIDR(unpaidTotal)}):`);
+    unpaid.forEach((b) => lines.push(`  - ${b.title}: ${formatIDR(b.amount)}`));
+  }
+
+  if (recurring.length > 0) {
+    const recTotal = recurring.reduce((s, r) => s + (r.amount || 0), 0);
+    lines.push(`• Langganan otomatis aktif: ${recurring.length} item (total ${formatIDR(recTotal)}/bln).`);
+  }
+
+  return {
+    title: 'Cek Tagihan & Langganan 📋',
+    body: lines.join('\n'),
+  };
+}
+
+function buildChallengeReply(summary, persona) {
+  const safeDaily = Math.max(15000, summary.todayInitialLimit || 30000);
+  const targetSpend = Math.round(safeDaily * 0.6);
+  const targetSave = Math.max(10000, safeDaily - targetSpend);
+
+  const challenges = [
+    `Misi Hari Ini: Jajan maksimal ${formatIDR(targetSpend)} aja! Sisa ${formatIDR(targetSave)}-nya langsung amanin ke Celengan Target di tab Rencana.`,
+    'Misi "No-Buy Minuman Manis": Hari ini cuma minum air putih/bikin sendiri. Lihat berapa puluh ribu yang berhasil kamu selametin!',
+    'Misi "Puasa Checkout": Dilarang buka keranjang e-commerce sampai besok pagi. Kalau tahan, streak anti-boncosmu makin kokoh!',
+  ];
+
+  const intro =
+    persona === 'sarkas'
+      ? 'Berani terima tantangan gak nih? 😏\n'
+      : persona === 'bestie'
+        ? 'Yuk main challenge seru hari ini bestie! ✨\n'
+        : 'Rekomendasi tantangan penghematan hari ini:\n';
+
+  return {
+    title: 'Tantangan Hemat Harian 🎯',
+    body: `${intro}${pickRandom(challenges)}`,
+  };
 }
 
 function buildPersonalDiagnosis(settings, transactions, totalWalletBalance) {
@@ -123,14 +221,14 @@ function buildPersonalDiagnosis(settings, transactions, totalWalletBalance) {
   if (realBalance <= 0) {
     return {
       title: 'Bedah Dompetmu 🔍',
-      body: 'Saldo real di dompetmu masih Rp 0 nih! Isi dulu saldo Tunai/Bank/E-Wallet di tab Home (pakai tombol "+ Uang Masuk" atau ketuk kartu dompet), baru aku bisa bantu bedah cara ngolah duitmu secara akurat.',
+      body: 'Saldo real di dompetmu masih Rp 0 nih! Isi dulu saldo Tunai/Bank/E-Wallet di tab Home (pakai tombol "+ Uang Masuk" atau ketuk kartu dompet), baru aku bisa bedah cara ngolah duitmu secara akurat.',
     };
   }
 
   const suggestedSave = Math.round(realBalance * 0.2);
   const dailySafe = formatIDR(Math.max(0, summary.todayInitialLimit));
   const drainLine = topDrain
-    ? `Kebocoran paling seringmu ada di "${topDrain.category}" (${topDrain.count}x, total ${formatIDR(topDrain.total)}).`
+    ? `Kebocoran terseringmu di "${topDrain.category}" (${topDrain.count}x, total ${formatIDR(topDrain.total)}).`
     : 'Belum ada pengeluaran tercatat di siklus ini — start yang bersih!';
 
   return {
@@ -145,16 +243,28 @@ function buildPersonalDiagnosis(settings, transactions, totalWalletBalance) {
 export default function ImpulseCheckModal({
   settings,
   transactions,
+  bills = [],
+  recurring = [],
   totalWalletBalance = 0,
   wallets = [],
   onClose,
 }) {
+  const [persona, setPersona] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('spendy-bot-persona') || 'sarkas';
+    }
+    return 'sarkas';
+  });
   const [input, setInput] = useState('');
-  const [messages, setMessages] = useState([
+  const [messages, setMessages] = useState(() => [
     {
       id: 'welcome',
       sender: 'bot',
-      text: 'Woi! Aku Spendy Buddy 👋 Bisa bantu cek aman nggaknya beli barang ("Sepatu 350rb"), bedah kondisi dompetmu ("Analisis Duitku"), atau bagi gaji ("Bagi gaji 3jt")!',
+      text: getWelcomeByPersona(
+        typeof window !== 'undefined'
+          ? localStorage.getItem('spendy-bot-persona') || 'sarkas'
+          : 'sarkas',
+      ),
     },
   ]);
   const endRef = useRef(null);
@@ -163,9 +273,23 @@ export default function ImpulseCheckModal({
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
+  function switchPersona(nextPersona) {
+    setPersona(nextPersona);
+    localStorage.setItem('spendy-bot-persona', nextPersona);
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: `p-${Date.now()}`,
+        sender: 'bot',
+        text: getWelcomeByPersona(nextPersona),
+      },
+    ]);
+  }
+
   function sendUserQuery(rawText) {
     const trimmed = rawText.trim();
     if (!trimmed) return;
+    const lower = trimmed.toLowerCase();
 
     const userMsg = {
       id: `u-${Date.now()}`,
@@ -174,17 +298,52 @@ export default function ImpulseCheckModal({
     };
 
     const parsed = parseTransactionInput(trimmed);
+    const realBalance = Math.max(0, totalWalletBalance || 0);
+    const summary = calculateBudgetSummary(settings, transactions, new Date(), realBalance);
     let botMsg;
 
-    if (isPersonalDiagnosisQuery(trimmed)) {
-      const diag = buildPersonalDiagnosis(settings, transactions, totalWalletBalance);
+    if (['roast', 'dosa', 'borosku'].some((k) => lower.includes(k))) {
+      const roast = buildRoastReply(transactions, persona);
+      botMsg = {
+        id: `b-${Date.now() + 1}`,
+        sender: 'bot',
+        literacyTitle: roast.title,
+        text: roast.body,
+      };
+    } else if (['tagihan', 'langganan', 'cicilan bulan'].some((k) => lower.includes(k))) {
+      const res = buildBillsReply(bills, recurring);
+      botMsg = {
+        id: `b-${Date.now() + 1}`,
+        sender: 'bot',
+        literacyTitle: res.title,
+        text: res.body,
+      };
+    } else if (['tantangan', 'challenge', 'misi'].some((k) => lower.includes(k))) {
+      const ch = buildChallengeReply(summary, persona);
+      botMsg = {
+        id: `b-${Date.now() + 1}`,
+        sender: 'bot',
+        literacyTitle: ch.title,
+        text: ch.body,
+      };
+    } else if (
+      ['analisis', 'analisa', 'cek kondisi', 'duitku', 'keuanganku', 'evaluasi', 'dompetku'].some(
+        (k) => lower.includes(k),
+      )
+    ) {
+      const diag = buildPersonalDiagnosis(settings, transactions, realBalance);
       botMsg = {
         id: `b-${Date.now() + 1}`,
         sender: 'bot',
         literacyTitle: diag.title,
         text: diag.body,
       };
-    } else if (isSalarySplitQuery(trimmed) && parsed.isValid) {
+    } else if (
+      ['bagi gaji', 'olah gaji', 'atur gaji', 'olah duit', 'bagi duit', 'alokasi'].some((k) =>
+        lower.includes(k),
+      ) &&
+      parsed.isValid
+    ) {
       const total = parsed.amount;
       const needs = Math.round(total * 0.5);
       const wants = Math.round(total * 0.3);
@@ -197,10 +356,10 @@ export default function ImpulseCheckModal({
         literacyTitle: `Rencana Olah Duit ${formatIDR(total)}`,
         text:
           `Ini rekomendasi pembagian ${formatIDR(total)} biar aman sebulan:\n` +
-          `• 50% Kebutuhan Wajib: ${formatIDR(needs)} (makan pokok, kos, transport)\n` +
+          `• 50% Kebutuhan Wajib: ${formatIDR(needs)}\n` +
           `• 30% Jajan & Hiburan: ${formatIDR(wants)} (~${formatIDR(dailyWants)}/hari)\n` +
-          `• 20% Tabungan / Darurat: ${formatIDR(savings)} (langsung pisahkan di awal!)\n\n` +
-          `Tips: Simpan porsi tabungan di Bank terpisah, dan jajan pakai E-Wallet/Tunai biar nggak kebablasan.`,
+          `• 20% Tabungan / Darurat: ${formatIDR(savings)} (pisahkan di awal!)\n\n` +
+          `Tips: Simpan tabungan di Bank terpisah, dan jajan pakai E-Wallet/Tunai biar terkontrol.`,
       };
     } else if (!parsed.isValid) {
       const literacyTopic = matchLiteracyTopic(trimmed);
@@ -215,14 +374,13 @@ export default function ImpulseCheckModal({
         botMsg = {
           id: `b-${Date.now() + 1}`,
           sender: 'bot',
-          text: pickRandom([
-            'Harganya mana bestie? Tulis nominalnya buat cek beli (misal "Kopi 45rb"), atau tanya "Analisis Duitku", "Bagi gaji 3jt", atau "Cara ngolah duit"!',
-            'Kalau mau cek barang kasih angkanya sekalian ya (misal "Sepatu 350rb"). Kalau mau tips keuangan, ketik aja "Cara ngolah duit", "Dana darurat", atau "Paylater"!',
-          ]),
+          text:
+            persona === 'mentor'
+              ? 'Mohon sertakan nominal harga untuk simulasi pembelian (contoh: "Sepatu 350rb"), atau ketik "Analisis Duitku", "Cek Tagihan", atau "Bagi gaji 3jt".'
+              : 'Harganya mana bestie? Tulis nominalnya buat cek beli (misal "Sepatu 350rb"), atau coba ketik "Roast Aku", "Cek Tagihan", "Tantangan", atau "Bagi gaji 3jt"!',
         };
       }
     } else {
-      const realBalance = Math.max(0, totalWalletBalance || 0);
       const sim = simulateImpulsePurchase(
         settings,
         transactions,
@@ -232,28 +390,36 @@ export default function ImpulseCheckModal({
       );
       const cannotAfford = parsed.amount > realBalance;
       const shortfall = Math.max(0, parsed.amount - realBalance);
+      const dailySavePlan = Math.max(10_000, Math.round((sim.currentDailyLimit || 30_000) * 0.3));
+      const daysToSave = cannotAfford ? Math.ceil(shortfall / dailySavePlan) : 0;
+
       const price = formatIDR(parsed.amount);
       const cur = formatIDR(sim.currentDailyLimit);
       const next = formatIDR(Math.max(0, sim.newDailyLimit));
 
       let replyText = '';
       if (cannotAfford) {
-        replyText = pickRandom([
-          `STOP dulu bestie! 🚨 Duitmu masih kurang ${formatIDR(shortfall)}! Saldo real di dompetmu sekarang cuma ${formatIDR(realBalance)}, jadi "${parsed.title}" (${price}) beneran BELUM BISA dibeli. Jangan nekat pake paylater ya!`,
-          `Sadar woi! 💀 Saldo realmu baru ${formatIDR(realBalance)}, masih kurang ${formatIDR(shortfall)} buat beli "${parsed.title}" (${price}). Tutup keranjangnya, tabung dulu di tab Rencana!`,
-        ]);
+        if (persona === 'bestie') {
+          replyText = `Aduh bestie, sabar dulu ya 💖 Saldo realmu baru ${formatIDR(realBalance)}, masih kurang ${formatIDR(shortfall)} buat "${parsed.title}" (${price}). Kalau nabung ${formatIDR(dailySavePlan)}/hari, sekitar ${daysToSave} hari lagi kebeli kok!`;
+        } else if (persona === 'mentor') {
+          replyText = `Saldo real Anda (${formatIDR(realBalance)}) belum mencukupi untuk "${parsed.title}" (${price}), kurang ${formatIDR(shortfall)}. Dengan menyisihkan ${formatIDR(dailySavePlan)}/hari, target ini tercapai dalam ±${daysToSave} hari.`;
+        } else {
+          replyText = `STOP dulu bestie! 🚨 Duitmu masih kurang ${formatIDR(shortfall)} (saldo realmu cuma ${formatIDR(realBalance)}), jadi "${parsed.title}" (${price}) beneran BELUM BISA dibeli! Kalau nabung ${formatIDR(dailySavePlan)}/hari, ±${daysToSave} hari lagi baru kebeli cash!`;
+        }
       } else if (sim.verdict === 'safe') {
-        replyText = pickRandom([
-          `Oke deh, beli "${parsed.title}" (${price}) masih masuk akal. Gasken mumpung dompet masih napas, tapi jangan kalap abis ini ya!`,
-          `Aman sih bestie, "${parsed.title}" (${price}) belum bikin kamu makan promag akhir bulan. Tapi beneran butuh atau cuma FOMO nih?`,
-        ]);
-      } else if (sim.verdict === 'warning') {
-        replyText = pickRandom([
-          `Waduh, red flag nih 🚩 Kalau maksa beli "${parsed.title}" (${price}), jatah harianmu langsung nyungsep dari ${cur} jadi ${next}/hari. Siap hidup mode hemat ekstrem?`,
-          `Yakin nih mau beli "${parsed.title}" (${price})? Jatah harianmu langsung kepotong jadi ${next}/hari lho. Gaya elite, ekonomi sulit nih ceritanya? 👀`,
-        ]);
+        replyText =
+          persona === 'mentor'
+            ? `Pembelian "${parsed.title}" (${price}) masih dalam batas aman. Sisa jatah harian Anda tetap positif.`
+            : persona === 'bestie'
+              ? `Yeay, aman kok bestie! 💖 Beli "${parsed.title}" (${price}) masih masuk budget harianmu. Pastikan emang bikin happy & kepake ya!`
+              : `Oke deh, beli "${parsed.title}" (${price}) masih masuk akal. Gasken mumpung dompet masih napas, tapi jangan kalap abis ini ya!`;
       } else {
-        replyText = `Dompetmu bakal langsung mepet banget kalau beli "${parsed.title}" (${price}). Sisa dana setelah beli tinggal Rp 0 — mending tahan dulu ya!`;
+        replyText =
+          persona === 'mentor'
+            ? `Perhatian: membeli "${parsed.title}" (${price}) menurunkan batas harian Anda dari ${cur} menjadi ${next}/hari. Pertimbangkan urgensi barang ini.`
+            : persona === 'bestie'
+              ? `Hmm agak ngepres nih bestie 😅 Kalau beli "${parsed.title}" (${price}), jatah harianmu turun ke ${next}/hari. Yakin banget mau beli hari ini?`
+              : `Waduh, red flag nih 🚩 Kalau maksa beli "${parsed.title}" (${price}), jatah harianmu nyungsep dari ${cur} jadi ${next}/hari. Gaya elite, ekonomi sulit nih ceritanya? 👀`;
       }
 
       botMsg = {
@@ -266,6 +432,8 @@ export default function ImpulseCheckModal({
           cannotAfford,
           shortfall,
           realBalance,
+          dailySavePlan,
+          daysToSave,
         },
         literacyTip: pickRandom(MINI_LITERACY_TIPS),
         parsed,
@@ -275,6 +443,23 @@ export default function ImpulseCheckModal({
 
     setMessages((prev) => [...prev, userMsg, botMsg]);
     setInput('');
+  }
+
+  async function handleAddAsGoal(msg) {
+    await db.goals.add({
+      title: msg.parsed.title,
+      targetAmount: msg.parsed.amount,
+      savedAmount: 0,
+    });
+
+    setMessages((prev) => [
+      ...prev.map((m) => (m.id === msg.id ? { ...m, resolved: true } : m)),
+      {
+        id: `b-goal-${Date.now()}`,
+        sender: 'bot',
+        text: `Mantap! "${msg.parsed.title}" (${formatIDR(msg.parsed.amount)}) udah aku masukin ke Celengan Target di tab Rencana. Semangat nabungnya! 🎯`,
+      },
+    ]);
   }
 
   async function handleConfirmBuy(msg) {
@@ -299,10 +484,10 @@ export default function ImpulseCheckModal({
       {
         id: `b-saved-${Date.now()}`,
         sender: 'bot',
-        text: pickRandom([
-          `Yaudah deh terserah sultan 🫡 "${msg.parsed.title}" (${price}) udah aku catat. Jangan lupa tanggung jawab sama jatah besok ya!`,
-          `Oke, resmi masuk pengeluaran (${price}) 💸 Semoga beneran kepake, bukan cuma jadi pajangan abis unboxing!`,
-        ]),
+        text:
+          persona === 'mentor'
+            ? `Transaksi "${msg.parsed.title}" (${price}) telah dicatat ke pengeluaran Anda.`
+            : `Yaudah deh terserah sultan 🫡 "${msg.parsed.title}" (${price}) udah aku catat. Jangan lupa jaga jatah besok ya!`,
       },
     ]);
   }
@@ -314,10 +499,10 @@ export default function ImpulseCheckModal({
       {
         id: `b-skip-${Date.now()}`,
         sender: 'bot',
-        text: pickRandom([
-          `NAH GITU DONG! 🔥 Kamu baru aja nyelametin ${price} dari godaan setan checkout. Respect++!`,
-          `Self-control level dewa! 💪 ${price} aman sentosa. Kalau emang pengen, masukin aja ke Celengan Target di tab Rencana!`,
-        ]),
+        text:
+          persona === 'mentor'
+            ? `Keputusan finansial yang bijak. Anda berhasil menghemat ${price}.`
+            : `NAH GITU DONG! 🔥 Kamu baru aja nyelametin ${price} dari godaan checkout. Respect++!`,
       },
     ]);
   }
@@ -329,30 +514,49 @@ export default function ImpulseCheckModal({
 
   return (
     <div className="fixed inset-0 z-40 flex items-end sm:items-center justify-center bg-black/60 sm:p-4 backdrop-blur-xs">
-      <div className="flex h-[84vh] sm:h-[600px] w-full max-w-md flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-white/10 dark:bg-slate-900">
-        {/* Header */}
-        <header className="flex items-center justify-between border-b border-slate-200 px-4 py-3.5 dark:border-white/10">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-500 text-slate-dark">
-              <Bot className="h-5 w-5" />
+      <div className="flex h-[85vh] sm:h-[620px] w-full max-w-md flex-col overflow-hidden rounded-t-3xl sm:rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-white/10 dark:bg-slate-900">
+        {/* Header + Persona Switcher */}
+        <header className="border-b border-slate-200 px-4 py-3 space-y-2.5 dark:border-white/10">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-500 text-slate-dark">
+                <Bot className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-off-white">
+                  Spendy Buddy
+                </h3>
+                <p className="text-[11px] text-emerald-600 dark:text-safe">
+                  Polisi Checkout &amp; Asisten Olah Duit
+                </p>
+              </div>
             </div>
-            <div>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-off-white">
-                Spendy Buddy
-              </h3>
-              <p className="text-[11px] text-emerald-600 dark:text-safe">
-                Polisi Checkout &amp; Asisten Olah Duit
-              </p>
-            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Tutup chatbot"
+              className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Tutup chatbot"
-            className="rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10"
-          >
-            <X className="h-4 w-4" />
-          </button>
+
+          <div className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1 text-[11px] font-semibold dark:bg-white/5">
+            {PERSONAS.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => switchPersona(p.id)}
+                className={`rounded-lg py-1 transition ${
+                  persona === p.id
+                    ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-off-white'
+                    : 'text-slate-500 dark:text-off-white/60'
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
         </header>
 
         {/* Chat Messages */}
@@ -395,15 +599,15 @@ export default function ImpulseCheckModal({
                       {msg.sim.cannotAfford ? (
                         <div className="grid grid-cols-2 gap-1.5 text-[11px]">
                           <div className="rounded-xl bg-slate-100 px-2.5 py-1.5 dark:bg-white/5">
-                            <p className="text-slate-500 dark:text-off-white/55">Saldo realmu</p>
-                            <p className="font-bold tabular-nums">
-                              {formatIDR(msg.sim.realBalance)}
-                            </p>
-                          </div>
-                          <div className="rounded-xl bg-red-500/10 px-2.5 py-1.5">
-                            <p className="text-red-600/80 dark:text-red-300">Duit kurang</p>
+                            <p className="text-slate-500 dark:text-off-white/55">Duit kurang</p>
                             <p className="font-bold tabular-nums text-red-600 dark:text-overbudget">
                               {formatIDR(msg.sim.shortfall)}
+                            </p>
+                          </div>
+                          <div className="rounded-xl bg-sky-500/10 px-2.5 py-1.5">
+                            <p className="text-sky-700 dark:text-sky-300">Estimasi nabung</p>
+                            <p className="font-bold tabular-nums text-sky-800 dark:text-sky-200">
+                              ±{msg.sim.daysToSave} hari
                             </p>
                           </div>
                         </div>
@@ -427,7 +631,7 @@ export default function ImpulseCheckModal({
                       {msg.sim.timeCost && (
                         <p className="flex items-center gap-1 text-[11px] text-slate-500 dark:text-off-white/65">
                           <Clock className="h-3 w-3 text-warning" />
-                          <span>Tukar {msg.sim.timeCost.formatted} keringat kerjamu tuh!</span>
+                          <span>Tukar {msg.sim.timeCost.formatted} waktu kerjamu!</span>
                         </p>
                       )}
 
@@ -439,21 +643,41 @@ export default function ImpulseCheckModal({
 
                       {!msg.resolved && (
                         <div className="flex gap-1.5 pt-1">
-                          <button
-                            type="button"
-                            onClick={() => handleSkipBuy(msg)}
-                            className="flex-1 rounded-xl bg-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-800 hover:bg-slate-300 dark:bg-white/10 dark:text-off-white"
-                          >
-                            {msg.sim.cannotAfford ? 'Oke, Nabung Dulu 💪' : 'Gak Jadi, Tobat 😇'}
-                          </button>
-                          {!msg.sim.cannotAfford && (
-                            <button
-                              type="button"
-                              onClick={() => handleConfirmBuy(msg)}
-                              className="flex-1 rounded-xl bg-safe px-2.5 py-1.5 text-[11px] font-semibold text-slate-dark hover:brightness-110"
-                            >
-                              Bodo Amat, Beli 🔥
-                            </button>
+                          {msg.sim.cannotAfford ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleSkipBuy(msg)}
+                                className="flex-1 rounded-xl bg-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-800 hover:bg-slate-300 dark:bg-white/10 dark:text-off-white"
+                              >
+                                Skip Dulu
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleAddAsGoal(msg)}
+                                className="flex-1 inline-flex items-center justify-center gap-1 rounded-xl bg-safe px-2.5 py-1.5 text-[11px] font-semibold text-slate-dark hover:brightness-110"
+                              >
+                                <PiggyBank className="h-3.5 w-3.5" />
+                                <span>Jadikan Target</span>
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleSkipBuy(msg)}
+                                className="flex-1 rounded-xl bg-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-800 hover:bg-slate-300 dark:bg-white/10 dark:text-off-white"
+                              >
+                                Gak Jadi 😇
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleConfirmBuy(msg)}
+                                className="flex-1 rounded-xl bg-safe px-2.5 py-1.5 text-[11px] font-semibold text-slate-dark hover:brightness-110"
+                              >
+                                Tetap Beli 🔥
+                              </button>
+                            </>
                           )}
                         </div>
                       )}
@@ -487,7 +711,7 @@ export default function ImpulseCheckModal({
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder='Ketik "Analisis Duitku", "Bagi gaji 3jt", atau "Sepatu 350rb"...'
+              placeholder='Ketik "Roast Aku", "Cek Tagihan", atau "Sepatu 350rb"...'
               className="flex-1 rounded-2xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-900 outline-none focus:border-safe dark:border-white/15 dark:bg-white/5 dark:text-off-white"
             />
             <button

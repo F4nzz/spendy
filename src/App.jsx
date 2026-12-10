@@ -328,6 +328,8 @@ export default function App() {
         <ImpulseCheckModal
           settings={settings}
           transactions={cycleTransactions}
+          bills={bills.filter((b) => b.cycleStartDate === cycleStart)}
+          recurring={recurring}
           totalWalletBalance={totalWalletBalance}
           wallets={walletsWithBalances}
           onClose={() => setShowImpulseModal(false)}
