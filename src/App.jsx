@@ -95,12 +95,25 @@ export default function App() {
 
   useEffect(() => {
     if (!settings) return;
-    const expectedStart = computeCycleStartDate(settings.resetDate);
-    if (settings.cycleStartDate !== expectedStart) {
-      db.settings.update(1, { cycleStartDate: expectedStart });
-      creditPaydayToWallet(settings, expectedStart);
+    let cancelled = false;
+
+    async function syncCycle() {
+      const expectedStart = computeCycleStartDate(settings.resetDate);
+      if (settings.cycleStartDate !== expectedStart) {
+        await db.settings.update(1, { cycleStartDate: expectedStart });
+        if (!cancelled) {
+          await creditPaydayToWallet(settings, expectedStart);
+        }
+      }
+      if (!cancelled) {
+        await processDueRecurringTransactions(expectedStart);
+      }
     }
-    processDueRecurringTransactions(expectedStart);
+
+    syncCycle();
+    return () => {
+      cancelled = true;
+    };
   }, [settings]);
 
   // Pengingat harian lokal jika diaktifkan dan sudah melewati jam pengingat
@@ -181,7 +194,12 @@ export default function App() {
     new Date(),
     totalWalletBalance,
   );
-  const streak = calculateAntiBoncosStreak(settings, cycleTransactions);
+  const streak = calculateAntiBoncosStreak(
+    settings,
+    cycleTransactions,
+    new Date(),
+    totalWalletBalance,
+  );
 
   return (
     <div
@@ -316,6 +334,7 @@ export default function App() {
         <ImpulseCheckModal
           settings={settings}
           transactions={cycleTransactions}
+          totalWalletBalance={totalWalletBalance}
           onClose={() => setShowImpulseModal(false)}
         />
       )}

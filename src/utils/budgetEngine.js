@@ -118,7 +118,10 @@ export function calculateBudgetSummary(
   let status = 'safe';
   let microcopy = 'Aman banget! Hari ini masih bisa jajan';
 
-  if (todayRemaining < 0 || todayInitialLimit <= 0) {
+  if (useRealWallet && totalWalletBalance === 0 && spentToday === 0) {
+    status = 'empty';
+    microcopy = 'Saldo dompet masih Rp 0. Isi saldo dompetmu di bawah untuk mulai!';
+  } else if (todayRemaining < 0 || todayInitialLimit <= 0) {
     status = 'overbudget';
     microcopy = 'Waduh, jajan hari ini kelewat batas. Jatah besok otomatis disesuaikan ya!';
   } else if (todayRemaining / todayInitialLimit < 0.2) {
@@ -151,27 +154,43 @@ export function calculateBudgetSummary(
  * @param {object} settings
  * @param {Array<object>} [transactions]
  * @param {Date} [now]
+ * @param {number|null} [totalWalletBalance]
  * @returns {number}
  */
-export function calculateAntiBoncosStreak(settings, transactions = [], now = new Date()) {
-  const initialFreeFunds = Math.max(
-    0,
-    (settings.cycleBudget || 0) - (settings.fixedBills || 0) - (settings.savingsTarget || 0),
-  );
+export function calculateAntiBoncosStreak(
+  settings,
+  transactions = [],
+  now = new Date(),
+  totalWalletBalance = null,
+) {
   const cycleStart = settings.cycleStartDate || toLocalDateKey(now);
 
   const spentByDay = new Map();
   const incomeByDay = new Map();
+  let totalCycleSpent = 0;
+  let totalCycleIncome = 0;
+
   for (const tx of transactions) {
     if (tx.type === 'transfer') continue;
     const key = toLocalDateKey(tx.createdAt);
     if (key < cycleStart) continue;
+    const amount = tx.amount || 0;
     if (tx.type === 'income') {
-      incomeByDay.set(key, (incomeByDay.get(key) || 0) + (tx.amount || 0));
+      incomeByDay.set(key, (incomeByDay.get(key) || 0) + amount);
+      totalCycleIncome += amount;
     } else {
-      spentByDay.set(key, (spentByDay.get(key) || 0) + (tx.amount || 0));
+      spentByDay.set(key, (spentByDay.get(key) || 0) + amount);
+      totalCycleSpent += amount;
     }
   }
+
+  const initialFreeFunds =
+    totalWalletBalance !== null && settings.useWalletAsBudget !== false
+      ? Math.max(0, totalWalletBalance + totalCycleSpent - totalCycleIncome)
+      : Math.max(
+          0,
+          (settings.cycleBudget || 0) - (settings.fixedBills || 0) - (settings.savingsTarget || 0),
+        );
 
   const [sy, sm, sd] = cycleStart.split('-').map(Number);
   const startDate = new Date(sy, sm - 1, sd);
@@ -246,9 +265,16 @@ export function calculateWalletBalances(wallets = [], transactions = []) {
  * @param {Array<object>} transactions
  * @param {number} purchaseAmount
  * @param {Date} [now]
+ * @param {number|null} [totalWalletBalance]
  */
-export function simulateImpulsePurchase(settings, transactions = [], purchaseAmount, now = new Date()) {
-  const summary = calculateBudgetSummary(settings, transactions, now);
+export function simulateImpulsePurchase(
+  settings,
+  transactions = [],
+  purchaseAmount,
+  now = new Date(),
+  totalWalletBalance = null,
+) {
+  const summary = calculateBudgetSummary(settings, transactions, now, totalWalletBalance);
   const amount = Math.max(0, Number(purchaseAmount) || 0);
   const currentDailyLimit = summary.todayRemaining;
   const remainingAfterPurchase = summary.totalRemaining - amount;

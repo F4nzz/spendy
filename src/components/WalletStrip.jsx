@@ -18,7 +18,7 @@ const WALLET_TYPE_META = {
 };
 
 export default function WalletStrip({ wallets = [], isPrivacyMode = false }) {
-  const [modalMode, setModalMode] = useState(null); // 'add' | 'edit' | 'transfer' | null
+  const [modalMode, setModalMode] = useState(null); // 'add' | 'edit' | 'transfer' | 'income' | null
   const [selectedWallet, setSelectedWallet] = useState(null);
 
   const [name, setName] = useState('');
@@ -28,6 +28,9 @@ export default function WalletStrip({ wallets = [], isPrivacyMode = false }) {
   const [fromId, setFromId] = useState('');
   const [toId, setToId] = useState('');
   const [transferAmount, setTransferAmount] = useState('');
+  const [incomeWalletId, setIncomeWalletId] = useState('');
+  const [incomeTitle, setIncomeTitle] = useState('');
+  const [incomeAmount, setIncomeAmount] = useState('');
   const [error, setError] = useState('');
 
   function displayMoney(val) {
@@ -58,6 +61,37 @@ export default function WalletStrip({ wallets = [], isPrivacyMode = false }) {
     setTransferAmount('');
     setError('');
     setModalMode('transfer');
+  }
+
+  function openIncome() {
+    if (!wallets.length) return;
+    setIncomeWalletId(String(wallets[0].id));
+    setIncomeTitle('');
+    setIncomeAmount('');
+    setError('');
+    setModalMode('income');
+  }
+
+  async function handleAddIncome(e) {
+    e.preventDefault();
+    setError('');
+    const targetId = Number(incomeWalletId);
+    const amount = Number(String(incomeAmount).replace(/\D/g, '')) || 0;
+    if (!targetId || amount <= 0) {
+      setError('Pilih dompet dan masukkan nominal uang masuk.');
+      return;
+    }
+    const title = incomeTitle.trim() || 'Tambah Saldo Manual';
+    await db.transactions.add({
+      rawText: `+${amount} ${title}`,
+      title,
+      amount,
+      category: 'Pemasukan',
+      type: 'income',
+      walletId: targetId,
+      createdAt: new Date().toISOString(),
+    });
+    setModalMode(null);
   }
 
   async function handleSaveWallet(e) {
@@ -134,6 +168,16 @@ export default function WalletStrip({ wallets = [], isPrivacyMode = false }) {
         </div>
 
         <div className="flex items-center gap-1.5">
+          {wallets.length > 0 && (
+            <button
+              type="button"
+              onClick={openIncome}
+              className="inline-flex items-center gap-1 rounded-full bg-safe/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-safe/25 dark:text-safe"
+            >
+              <Plus className="h-3 w-3" />
+              <span>Uang Masuk</span>
+            </button>
+          )}
           {wallets.length >= 2 && (
             <button
               type="button"
@@ -141,13 +185,13 @@ export default function WalletStrip({ wallets = [], isPrivacyMode = false }) {
               className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:border-safe dark:border-white/10 dark:bg-white/5 dark:text-off-white/80"
             >
               <ArrowLeftRight className="h-3 w-3 text-safe" />
-              <span>Pindah Saldo</span>
+              <span>Pindah</span>
             </button>
           )}
           <button
             type="button"
             onClick={openAdd}
-            className="inline-flex items-center gap-1 rounded-full bg-safe/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-safe/25 dark:text-safe"
+            className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:border-safe dark:border-white/10 dark:bg-white/5 dark:text-off-white/80"
           >
             <Plus className="h-3 w-3" />
             <span>Dompet</span>
@@ -200,7 +244,9 @@ export default function WalletStrip({ wallets = [], isPrivacyMode = false }) {
                   ? 'Tambah Dompet Baru'
                   : modalMode === 'edit'
                     ? `Edit Dompet: ${selectedWallet?.name}`
-                    : 'Pindah Saldo Antar Dompet'}
+                    : modalMode === 'income'
+                      ? 'Tambah Uang Masuk Manual'
+                      : 'Pindah Saldo Antar Dompet'}
               </h3>
               <button
                 type="button"
@@ -211,7 +257,62 @@ export default function WalletStrip({ wallets = [], isPrivacyMode = false }) {
               </button>
             </div>
 
-            {modalMode === 'transfer' ? (
+            {modalMode === 'income' ? (
+              <form onSubmit={handleAddIncome} className="space-y-3">
+                <label className="block space-y-1">
+                  <span className="text-[11px] text-slate-500 dark:text-off-white/60">
+                    Masuk ke Dompet
+                  </span>
+                  <select
+                    value={incomeWalletId}
+                    onChange={(e) => setIncomeWalletId(e.target.value)}
+                    className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-900 outline-none focus:border-safe dark:border-white/15 dark:bg-slate-dark dark:text-off-white"
+                  >
+                    {wallets.map((w) => (
+                      <option key={w.id} value={w.id}>
+                        {w.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="text-[11px] text-slate-500 dark:text-off-white/60">
+                    Nominal Uang Masuk (Rp)
+                  </span>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={incomeAmount}
+                    onChange={(e) => setIncomeAmount(e.target.value)}
+                    placeholder="200000"
+                    className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 outline-none focus:border-safe dark:border-white/15 dark:bg-white/5 dark:text-off-white"
+                  />
+                </label>
+
+                <label className="block space-y-1">
+                  <span className="text-[11px] text-slate-500 dark:text-off-white/60">
+                    Keterangan (Opsional)
+                  </span>
+                  <input
+                    type="text"
+                    value={incomeTitle}
+                    onChange={(e) => setIncomeTitle(e.target.value)}
+                    placeholder="Misal: Bonus, Freelance, Transferan"
+                    className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-900 outline-none focus:border-safe dark:border-white/15 dark:bg-white/5 dark:text-off-white"
+                  />
+                </label>
+
+                {error && <p className="text-xs text-overbudget">{error}</p>}
+
+                <button
+                  type="submit"
+                  className="w-full rounded-xl bg-safe py-2.5 text-xs font-semibold text-slate-dark hover:brightness-110"
+                >
+                  Tambahkan ke Dompet
+                </button>
+              </form>
+            ) : modalMode === 'transfer' ? (
               <form onSubmit={handleTransfer} className="space-y-3">
                 <div className="grid grid-cols-2 gap-2.5">
                   <label className="block space-y-1">

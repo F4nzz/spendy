@@ -12,6 +12,7 @@ const STARTER_PRESETS = [
 
 export default function QuickInputBar({ hourlyRate, transactions = [], wallets = [] }) {
   const [text, setText] = useState('');
+  const [entryMode, setEntryMode] = useState('expense'); // 'expense' | 'income'
   const [manualCategory, setManualCategory] = useState(null);
   const [manualWalletId, setManualWalletId] = useState(null);
   const [submitting, setSubmitting] = useState(false);
@@ -39,7 +40,11 @@ export default function QuickInputBar({ hourlyRate, transactions = [], wallets =
     recognition.start();
   }
 
-  const parsed = parseTransactionInput(text);
+  const normalizedInput =
+    entryMode === 'income' && text.trim() && !text.trim().startsWith('+')
+      ? `+${text.trim()}`
+      : text;
+  const parsed = parseTransactionInput(normalizedInput);
   const activeCategory = parsed.type === 'income'
     ? 'Pemasukan'
     : manualCategory || parsed.category;
@@ -118,6 +123,36 @@ export default function QuickInputBar({ hourlyRate, transactions = [], wallets =
   return (
     <div className="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 backdrop-blur-md dark:border-white/10 dark:bg-slate-dark/95">
       <div className="mx-auto max-w-md px-4 py-3 space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="inline-flex rounded-full border border-slate-200 bg-slate-100 p-0.5 text-[11px] font-semibold dark:border-white/10 dark:bg-white/5">
+            <button
+              type="button"
+              onClick={() => setEntryMode('expense')}
+              className={`rounded-full px-3 py-1 transition ${
+                entryMode === 'expense'
+                  ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-off-white'
+                  : 'text-slate-500 dark:text-off-white/60'
+              }`}
+            >
+              Keluar
+            </button>
+            <button
+              type="button"
+              onClick={() => setEntryMode('income')}
+              className={`rounded-full px-3 py-1 transition ${
+                entryMode === 'income'
+                  ? 'bg-safe text-slate-dark shadow-xs'
+                  : 'text-slate-500 dark:text-off-white/60'
+              }`}
+            >
+              + Masuk
+            </button>
+          </div>
+          <span className="text-[10px] text-slate-400 dark:text-off-white/45">
+            {entryMode === 'income' ? 'Catat uang masuk ke dompet' : 'Catat pengeluaran harian'}
+          </span>
+        </div>
+
         {text.trim().length === 0 ? (
           <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
             <Sparkles className="h-3.5 w-3.5 shrink-0 text-safe" />
@@ -223,7 +258,11 @@ export default function QuickInputBar({ hourlyRate, transactions = [], wallets =
             type="text"
             value={text}
             onChange={(e) => handleTextChange(e.target.value)}
-            placeholder='Catat: "Kopi 22rb qris" atau "+500rb bonus"'
+            placeholder={
+              entryMode === 'income'
+                ? 'Contoh: "Bonus 500rb bca" atau "Refund 50k"'
+                : 'Catat: "Kopi 22rb qris" atau "Parkir 5rb cash"'
+            }
             className="flex-1 min-w-0 rounded-2xl border border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 outline-none focus:border-safe dark:border-white/15 dark:bg-white/5 dark:text-off-white dark:placeholder:text-off-white/40"
           />
           {SpeechRecognitionApi && (

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Calendar, Clock, PiggyBank, Receipt, Sparkles, Wallet } from 'lucide-react';
-import { computeCycleStartDate, db } from '../db/database.js';
+import { computeCycleStartDate, db, ensureDefaultWallets } from '../db/database.js';
 
 function formatIDR(value) {
   return new Intl.NumberFormat('id-ID', {
@@ -23,6 +23,7 @@ export default function OnboardingModal() {
   const [enableTimeCost, setEnableTimeCost] = useState(true);
   const [workDaysPerMonth, setWorkDaysPerMonth] = useState('22');
   const [workHoursPerDay, setWorkHoursPerDay] = useState('8');
+  const [targetWalletType, setTargetWalletType] = useState('bank');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -53,13 +54,29 @@ export default function OnboardingModal() {
 
     setSaving(true);
     try {
+      await ensureDefaultWallets();
+      const wallets = await db.wallets.toArray();
+      const chosenWallet =
+        targetWalletType !== 'none'
+          ? wallets.find((w) => w.type === targetWalletType) || wallets[0]
+          : null;
+      const cycleStartDate = computeCycleStartDate(resetNum);
+
+      if (chosenWallet) {
+        await db.wallets.update(chosenWallet.id, {
+          initialBalance: (chosenWallet.initialBalance || 0) + freeFunds,
+        });
+      }
+
       await db.settings.put({
         id: 1,
         cycleBudget: budgetNum,
         fixedBills: billsNum,
         savingsTarget: savingsNum,
         resetDate: resetNum,
-        cycleStartDate: computeCycleStartDate(resetNum),
+        cycleStartDate,
+        lastPaydayCreditedCycle: chosenWallet ? cycleStartDate : '',
+        paydayWalletId: chosenWallet?.id ?? null,
         workDaysPerMonth: enableTimeCost ? daysNum : 0,
         workHoursPerDay: enableTimeCost ? hoursNum : 0,
         hourlyRate,
@@ -199,11 +216,28 @@ export default function OnboardingModal() {
             )}
           </div>
 
-          <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 flex items-center justify-between">
-            <span className="text-xs text-off-white/70">Dana Bebas Siklus Ini</span>
-            <span className={`text-sm font-bold ${freeFunds > 0 ? 'text-safe' : 'text-overbudget'}`}>
-              {formatIDR(freeFunds)}
-            </span>
+          <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs text-off-white/70">Dana Bebas Siklus Ini</span>
+              <span className={`text-sm font-bold ${freeFunds > 0 ? 'text-safe' : 'text-overbudget'}`}>
+                {formatIDR(freeFunds)}
+              </span>
+            </div>
+            <label className="block space-y-1">
+              <span className="text-[11px] text-off-white/60">
+                Masukkan dana bebas ini ke dompet:
+              </span>
+              <select
+                value={targetWalletType}
+                onChange={(e) => setTargetWalletType(e.target.value)}
+                className="w-full rounded-xl border border-white/15 bg-slate-dark px-3 py-2 text-xs text-off-white outline-none focus:border-safe"
+              >
+                <option value="bank">Bank (Otomatis jadi saldo awal Bank)</option>
+                <option value="ewallet">E-Wallet</option>
+                <option value="cash">Tunai (Cash)</option>
+                <option value="none">Nanti saya isi manual di Dompet</option>
+              </select>
+            </label>
           </div>
 
           {error && (

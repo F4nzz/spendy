@@ -9,11 +9,22 @@ const VERDICT_STYLE = {
   danger: 'border-red-300 bg-red-50 text-red-800 dark:border-overbudget/35 dark:bg-overbudget/15 dark:text-overbudget',
 };
 
-export default function ImpulseCheckModal({ settings, transactions, onClose }) {
+export default function ImpulseCheckModal({
+  settings,
+  transactions,
+  totalWalletBalance = null,
+  onClose,
+}) {
   const [input, setInput] = useState('');
   const parsed = parseTransactionInput(input);
   const sim = parsed.amount > 0
-    ? simulateImpulsePurchase(settings, transactions, parsed.amount)
+    ? simulateImpulsePurchase(
+        settings,
+        transactions,
+        parsed.amount,
+        new Date(),
+        totalWalletBalance,
+      )
     : null;
 
   return (

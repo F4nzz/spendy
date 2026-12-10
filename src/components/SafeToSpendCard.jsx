@@ -40,6 +40,16 @@ const STATUS_STYLES = {
     label: 'Overbudget',
     Icon: Flame,
   },
+  empty: {
+    shell:
+      'border-slate-200 bg-gradient-to-br from-slate-100 via-white to-slate-50 shadow-slate-500/5 dark:border-white/15 dark:from-slate-800/70 dark:via-slate-900 dark:to-slate-950',
+    glow: 'bg-slate-400/20 dark:bg-white/10',
+    badgeBg: 'bg-slate-200 text-slate-700 dark:bg-white/10 dark:text-off-white/80',
+    barBg: 'bg-slate-400',
+    amountText: 'text-slate-700 dark:text-off-white',
+    label: 'Belum Ada Saldo',
+    Icon: CalendarClock,
+  },
 };
 
 export default function SafeToSpendCard({
