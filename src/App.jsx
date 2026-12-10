@@ -13,7 +13,6 @@ import {
   Wallet,
 } from 'lucide-react';
 import ImpulseCheckModal from './components/ImpulseCheckModal.jsx';
-import OnboardingModal from './components/OnboardingModal.jsx';
 import PinLockScreen from './components/PinLockScreen.jsx';
 import PlannerTab from './components/PlannerTab.jsx';
 import QuickInputBar from './components/QuickInputBar.jsx';
@@ -24,8 +23,8 @@ import TransactionList from './components/TransactionList.jsx';
 import WalletStrip from './components/WalletStrip.jsx';
 import {
   computeCycleStartDate,
-  creditPaydayToWallet,
   db,
+  ensureDefaultSettings,
   ensureDefaultWallets,
   ensurePersistentStorage,
   processDueRecurringTransactions,
@@ -67,6 +66,7 @@ export default function App() {
   useEffect(() => {
     ensurePersistentStorage();
     ensureDefaultWallets();
+    ensureDefaultSettings();
   }, []);
 
   useEffect(() => {
@@ -101,9 +101,6 @@ export default function App() {
       const expectedStart = computeCycleStartDate(settings.resetDate);
       if (settings.cycleStartDate !== expectedStart) {
         await db.settings.update(1, { cycleStartDate: expectedStart });
-        if (!cancelled) {
-          await creditPaydayToWallet(settings, expectedStart);
-        }
       }
       if (!cancelled) {
         await processDueRecurringTransactions(expectedStart);
@@ -153,6 +150,7 @@ export default function App() {
 
   if (
     settings === undefined ||
+    settings === null ||
     allTransactions === undefined ||
     rawWallets === undefined ||
     bills === undefined ||
@@ -164,10 +162,6 @@ export default function App() {
         <p className="text-sm text-slate-500 dark:text-off-white/60">Memuat data lokal...</p>
       </main>
     );
-  }
-
-  if (settings === null) {
-    return <OnboardingModal />;
   }
 
   if (settings.pinHash && !isUnlocked) {
@@ -335,6 +329,7 @@ export default function App() {
           settings={settings}
           transactions={cycleTransactions}
           totalWalletBalance={totalWalletBalance}
+          wallets={walletsWithBalances}
           onClose={() => setShowImpulseModal(false)}
         />
       )}

@@ -1,6 +1,6 @@
 import {
   AlertTriangle,
-  Calculator,
+  Bot,
   CalendarClock,
   Clock,
   Flame,
@@ -98,8 +98,8 @@ export default function SafeToSpendCard({
               onClick={onOpenImpulseCheck}
               className="inline-flex items-center gap-1 rounded-full border border-slate-200/80 bg-white/80 px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition hover:border-safe dark:border-white/15 dark:bg-white/10 dark:text-off-white"
             >
-              <Calculator className="h-3 w-3 text-safe" />
-              <span>Cek Beli?</span>
+              <Bot className="h-3.5 w-3.5 text-safe" />
+              <span>Spendy Buddy</span>
             </button>
           )}
           <span className="inline-flex items-center gap-1 rounded-full bg-black/5 px-2.5 py-1 text-[11px] font-medium text-slate-600 dark:bg-white/10 dark:text-off-white/75">

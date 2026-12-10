@@ -39,6 +39,28 @@ export async function ensureDefaultWallets() {
 }
 
 /**
+ * Memastikan pengaturan awal tersedia agar aplikasi langsung masuk ke Dashboard tanpa onboarding wajib.
+ */
+export async function ensureDefaultSettings() {
+  const existing = await db.settings.get(1);
+  if (!existing) {
+    const resetDate = 31;
+    await db.settings.put({
+      id: 1,
+      cycleBudget: 0,
+      fixedBills: 0,
+      savingsTarget: 0,
+      resetDate,
+      cycleStartDate: computeCycleStartDate(resetDate),
+      workDaysPerMonth: 22,
+      workHoursPerDay: 8,
+      hourlyRate: 0,
+      currency: 'IDR',
+    });
+  }
+}
+
+/**
  * Menambahkan dana bersih gaji siklus ke dompet tujuan secara otomatis saat siklus baru dimulai.
  * @param {object} settings
  * @param {string} cycleStartDate
